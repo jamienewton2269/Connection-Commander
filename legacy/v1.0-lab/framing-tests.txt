@@ -1,0 +1,14 @@
+test_coalesced (__main__.Tests.test_coalesced) ... ok
+test_code_only_server_reply (__main__.Tests.test_code_only_server_reply) ... ok
+test_data_only (__main__.Tests.test_data_only) ... ok
+test_dtd (__main__.Tests.test_dtd) ... ok
+test_fragmentation (__main__.Tests.test_fragmentation) ... ok
+test_invalid (__main__.Tests.test_invalid) ... ok
+test_parse (__main__.Tests.test_parse) ... ok
+test_string_only_server_message (__main__.Tests.test_string_only_server_message) ... ok
+test_string_param (__main__.Tests.test_string_param) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.001s
+
+OK
