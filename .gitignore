@@ -1,0 +1,8 @@
+*.pcap
+*.pcapng
+*.key
+*.pem
+.env
+*.db
+__pycache__/
+*.pyc
