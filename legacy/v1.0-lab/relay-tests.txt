@@ -1,0 +1,30 @@
+127.0.0.1: PASS offline lookup
+127.0.0.1: PASS host registration
+127.0.0.1: PASS duplicate registration denied
+127.0.0.1: PASS authorized lookup
+127.0.0.1: PASS unapproved certificate denied
+127.0.0.1: PASS missing certificate rejected
+127.0.0.1: PASS role and ID scoping
+127.0.0.1: PASS stock version fails closed
+127.0.0.1: PASS expired pairing ticket rejected
+127.0.0.1: PASS concurrent request excluded
+127.0.0.1: PASS pairing ticket role and authenticity enforced
+127.0.0.1: PASS separate Host data connection, ticket replay denied
+127.0.0.1: PASS opaque 1 MiB bidirectional forwarding
+127.0.0.1: PASS session cleanup and offline detection
+127.0.0.1: PASS re-registration
+::1: PASS offline lookup
+::1: PASS host registration
+::1: PASS duplicate registration denied
+::1: PASS authorized lookup
+::1: PASS unapproved certificate denied
+::1: PASS missing certificate rejected
+::1: PASS role and ID scoping
+::1: PASS stock version fails closed
+::1: PASS expired pairing ticket rejected
+::1: PASS concurrent request excluded
+::1: PASS pairing ticket role and authenticity enforced
+::1: PASS separate Host data connection, ticket replay denied
+::1: PASS opaque 1 MiB bidirectional forwarding
+::1: PASS session cleanup and offline detection
+::1: PASS re-registration
