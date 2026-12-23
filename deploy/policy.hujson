@@ -1,0 +1,13 @@
+{
+  // Example only: create these identities before applying.
+  // Explicitly restrict the first RU test to the designated viewer and host.
+  "groups": {
+    "group:operators": ["operator@"]
+  },
+  "tagOwners": {
+    "tag:ru-host": ["group:operators"]
+  },
+  "acls": [
+    {"action": "accept", "src": ["group:operators"], "dst": ["tag:ru-host:5650"], "proto": "tcp"}
+  ]
+}
