@@ -7,10 +7,26 @@ import urllib.request
 from commander.profiles import validate
 from commander.broker import NoRedirect
 
+def route_addresses():
+    """Ask the OS for source addresses; UDP connect sends no application data."""
+    found=[]
+    for family,target in ((socket.AF_INET,("192.0.2.1",9)),(socket.AF_INET6,("2001:db8::1",9,0,0))):
+        try:
+            with socket.socket(family,socket.SOCK_DGRAM) as sock:
+                sock.connect(target)
+                found.append(sock.getsockname()[0])
+        except OSError:
+            continue
+    return found
+
 def addresses():
     found=set()
-    for item in socket.getaddrinfo(socket.gethostname(),None,socket.AF_UNSPEC,socket.SOCK_STREAM):
-        raw=item[4][0]
+    raw_addresses=route_addresses()
+    try:
+        raw_addresses.extend(item[4][0] for item in socket.getaddrinfo(socket.gethostname(),None,socket.AF_UNSPEC,socket.SOCK_STREAM))
+    except OSError:
+        pass
+    for raw in raw_addresses:
         if "%" in raw: continue
         ip=ipaddress.ip_address(raw)
         if not (ip.is_loopback or ip.is_unspecified or ip.is_multicast or ip.is_link_local):
