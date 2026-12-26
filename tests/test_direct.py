@@ -26,3 +26,14 @@ class DirectTests(unittest.TestCase):
         request.return_value={"identity":"b","online":False}
         self.assertFalse(resolve("https://example.com","a","token","b","ru")["reachable"])
         probe.assert_not_called()
+
+    @patch("commander.direct.request")
+    @patch("commander.direct.probe")
+    def test_unknown_peer_404(self, probe, request):
+        import urllib.error
+        request.side_effect=urllib.error.HTTPError("https://example.com",404,"not found",{},None)
+        self.assertEqual(resolve("https://example.com","a","token","b","ru"),{"reachable":False,"reason":"offline_or_unknown"})
+        probe.assert_not_called()
+
+    def test_lan_ipv6_first(self):
+        self.assertEqual(candidates({"addresses":["10.2.3.4","fd23::123"]},["10.2.0.0/16","fd23::/64"]),["fd23::123","10.2.3.4"])

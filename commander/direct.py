@@ -1,5 +1,6 @@
 """Resolve a directory record to a reachable direct application endpoint."""
 import ipaddress
+import urllib.error
 from commander.agent import request
 from commander.monitor import probe
 
@@ -13,11 +14,16 @@ def candidates(record,local_networks=()):
         if local: rank=0
         elif ip.is_global: rank=1 if ip.version==6 else 2
         else: continue
-        ranked.append((rank,str(ip)))
-    return list(dict.fromkeys(ip for _,ip in sorted(ranked)))
+        ranked.append((rank, -ip.version, int(ip), str(ip)))
+    return list(dict.fromkeys(ip for *_,ip in sorted(ranked)))
 
 def resolve(server,identity,token,target,service,local_networks=(),timeout=2):
-    record=request(server,identity,token,"/v1/lookup",{"identity":target})
+    try:
+        record=request(server,identity,token,"/v1/lookup",{"identity":target})
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return {"reachable":False,"reason":"offline_or_unknown"}
+        raise
     if record.get("identity")!=target or record.get("online") is not True:
         return {"reachable":False,"reason":"offline_or_unknown"}
     port=record.get("services",{}).get(service)
