@@ -8,7 +8,7 @@ from commander.controller import connect_service
 from commander.ru import prepare
 from commander.refresh import run
 from commander.diagnostics import Diagnostics
-from commander.dependencies import discover
+from commander.dependencies import discover, install_client, installer_command
 
 def display_rows(nodes, presence):
     return [(n["identity"],n["name"],n["ipv4"] or "",n["ipv6"] or "",
@@ -52,6 +52,7 @@ def main():
     ttk.Entry(controls,textvariable=port,width=8).pack(side="left",padx=5)
     action_events=queue.Queue()
     action_worker=None
+    installer_worker=None
     def save_profile():
         selected=tree.selection()
         if len(selected)!=1:
@@ -130,18 +131,38 @@ def main():
         stop.set()
         status.set("Stopping background refresh...")
         def finish():
-            if worker.is_alive() or (action_worker is not None and action_worker.is_alive()): root.after(100,finish)
+            if worker.is_alive() or (action_worker is not None and action_worker.is_alive()) or (installer_worker is not None and installer_worker.is_alive()): root.after(100,finish)
             else:
                 log.record("shutdown")
                 log.close()
                 root.destroy()
         finish()
     def setup():
+        nonlocal installer_worker
+        if stop.is_set() or (installer_worker is not None and installer_worker.is_alive()): return
         current=discover(a.client)
         summary="\n".join(name.upper()+": "+("Found" if value else "Not found") for name,value in current.items())
         if not current["client"]:
-            if messagebox.askyesno("Connection Commander setup",summary+"\n\nOpen the official Tailscale download page?"):
-                webbrowser.open("https://tailscale.com/download")
+            try:
+                installer_command()
+            except RuntimeError:
+                if messagebox.askyesno("Connection Commander setup",summary+"\n\nOpen the official Tailscale download page?"):
+                    webbrowser.open("https://tailscale.com/download")
+                return
+            if not messagebox.askyesno("Install network client",summary+"\n\nInstall Tailscale using Windows Package Manager? This may require administrator approval."):
+                return
+            def install():
+                try:
+                    install_client()
+                    if discover()["client"]:
+                        action_events.put("Network client installed. Restart Commander to detect it.")
+                    else:
+                        action_events.put("Installation finished; client not detected. Restart and check setup.")
+                except Exception:
+                    action_events.put("Installation failed or cancelled. Open Setup to retry.")
+            installer_worker=threading.Thread(target=install,daemon=True)
+            installer_worker.start()
+            status.set("Installing network client...")
         else:
             messagebox.showinfo("Connection Commander setup",summary+"\n\nClient enrollment is a separate step.")
     ttk.Button(controls,text="Setup / dependencies",command=setup).pack(side="right")
