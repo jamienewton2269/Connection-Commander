@@ -6,11 +6,14 @@ import sqlite3
 from pathlib import Path
 
 def connect(path):
-    path = Path(path).expanduser()
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if not path.exists():
-        path.touch(mode=0o600, exist_ok=True)
-    db = sqlite3.connect(path)
+    if str(path) == ':memory:':
+        db = sqlite3.connect(':memory:')
+    else:
+        path = Path(path).expanduser()
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not path.exists():
+            path.touch(mode=0o600, exist_ok=True)
+        db = sqlite3.connect(path)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
     db.executescript("""
