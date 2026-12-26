@@ -3,10 +3,11 @@ from unittest.mock import Mock,patch
 from commander.agent import addresses,run,request
 
 class AgentTests(unittest.TestCase):
+    @patch("commander.agent.route_addresses",return_value=["192.168.1.3"])
     @patch("commander.agent.socket.getaddrinfo")
-    def test_addresses(self,info):
+    def test_addresses(self,info,route):
         info.return_value=[(0,0,0,"",(x,0)) for x in ["127.0.0.1","192.168.1.2","2001:db8::1","fe80::1","192.168.1.2"]]
-        self.assertEqual(addresses(),["2001:db8::1","192.168.1.2"])
+        self.assertEqual(addresses(),["2001:db8::1","192.168.1.2","192.168.1.3"])
     @patch("commander.agent.request")
     def test_change(self,send):
         send.return_value={"ok":True}
