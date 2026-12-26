@@ -16,3 +16,17 @@ def discover(client="tailscale", platform=None, environ=None):
                     break
     return {"client":found,"ssh":shutil.which("ssh"),
             "rdp":shutil.which("mstsc.exe") if platform=="nt" else None}
+
+def installer_command():
+    """Use Windows Package Manager with an exact package and source."""
+    if os.name!="nt":
+        raise RuntimeError("Automatic installation is Windows-only")
+    executable=shutil.which("winget")
+    if not executable:
+        raise RuntimeError("Windows Package Manager is unavailable")
+    return [executable,"install","--id","Tailscale.Tailscale","--exact",
+            "--source","winget","--accept-source-agreements"]
+
+def install_client():
+    import subprocess
+    return subprocess.run(installer_command(),check=True,timeout=900)
