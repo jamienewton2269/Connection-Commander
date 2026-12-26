@@ -8,6 +8,7 @@ from commander.controller import connect_service
 from commander.ru import prepare
 from commander.refresh import run
 from commander.diagnostics import Diagnostics
+from commander.dependencies import discover
 
 def display_rows(nodes, presence):
     return [(n["identity"],n["name"],n["ipv4"] or "",n["ipv6"] or "",
@@ -16,12 +17,15 @@ def display_rows(nodes, presence):
 
 def main():
     import tkinter as tk
-    from tkinter import ttk
+    from tkinter import ttk, messagebox
+    import webbrowser
     p=argparse.ArgumentParser()
     p.add_argument("--db",default="~/.connection-commander/inventory.sqlite")
     p.add_argument("--client",default="tailscale")
     p.add_argument("--socket")
     a=p.parse_args()
+    dependencies=discover(a.client)
+    if dependencies['client']: a.client=dependencies['client']
     root=tk.Tk()
     root.title("JNS Connection Commander")
     root.geometry("1000x500")
@@ -132,6 +136,16 @@ def main():
                 log.close()
                 root.destroy()
         finish()
+    def setup():
+        current=discover(a.client)
+        summary="\n".join(name.upper()+": "+("Found" if value else "Not found") for name,value in current.items())
+        if not current["client"]:
+            if messagebox.askyesno("Connection Commander setup",summary+"\n\nOpen the official Tailscale download page?"):
+                webbrowser.open("https://tailscale.com/download")
+        else:
+            messagebox.showinfo("Connection Commander setup",summary+"\n\nClient enrollment is a separate step.")
+    ttk.Button(controls,text="Setup / dependencies",command=setup).pack(side="right")
+    if not dependencies["client"]: root.after(300,setup)
     root.protocol("WM_DELETE_WINDOW",close)
     redraw()
     worker.start()
