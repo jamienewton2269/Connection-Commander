@@ -5,6 +5,7 @@ import threading
 from pathlib import Path
 from commander.inventory import connect, inventory, service
 from commander.controller import connect_service
+from commander.ru import prepare
 from commander.refresh import run
 from commander.diagnostics import Diagnostics
 
@@ -41,7 +42,9 @@ def main():
     controls.pack(fill="x",padx=12,pady=8)
     protocol=tk.StringVar(value="ssh")
     port=tk.StringVar(value="22")
-    ttk.Combobox(controls,textvariable=protocol,values=("ssh","rdp"),state="readonly",width=8).pack(side="left")
+    protocol_box=ttk.Combobox(controls,textvariable=protocol,values=("ssh","rdp","ru"),state="readonly",width=8)
+    protocol_box.pack(side="left")
+    protocol_box.bind("<<ComboboxSelected>>",lambda event: port.set({"ssh":"22","rdp":"3389","ru":"5650"}[protocol.get()]))
     ttk.Entry(controls,textvariable=port,width=8).pack(side="left",padx=5)
     action_events=queue.Queue()
     action_worker=None
@@ -70,9 +73,12 @@ def main():
             db=None
             try:
                 db=connect(a.db)
-                result=connect_service(db,identity,name)
+                result=prepare(db,identity) if name=="ru" else connect_service(db,identity,name)
                 log.record("connection_ok" if result["reachable"] else "connection_failed")
-                action_events.put("Application started" if result["reachable"] else "Service unreachable")
+                if name=="ru" and result["reachable"]:
+                    action_events.put("Viewer direct connection: "+result["address"]+" port "+str(result["port"]))
+                else:
+                    action_events.put("Application started" if result["reachable"] else "Service unreachable")
             except Exception:
                 log.record("connection_failed")
                 action_events.put("Connection could not be started")
