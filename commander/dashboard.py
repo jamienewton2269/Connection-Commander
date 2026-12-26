@@ -2,8 +2,6 @@
 import argparse
 import queue
 import threading
-import tkinter as tk
-from tkinter import ttk
 from pathlib import Path
 from commander.inventory import connect, inventory
 from commander.refresh import run
@@ -15,6 +13,8 @@ def display_rows(nodes, presence):
              ", ".join(s["name"] for s in n["services"])) for n in nodes]
 
 def main():
+    import tkinter as tk
+    from tkinter import ttk
     p=argparse.ArgumentParser()
     p.add_argument("--db",default="~/.connection-commander/inventory.sqlite")
     p.add_argument("--client",default="tailscale")
