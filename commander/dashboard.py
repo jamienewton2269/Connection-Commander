@@ -9,6 +9,7 @@ from commander.ru import prepare
 from commander.refresh import run
 from commander.diagnostics import Diagnostics
 from commander.dependencies import discover, install_client, installer_command
+from commander.broker import check as check_broker
 from commander.profiles import load as load_profiles, save as save_profiles, validate
 
 def display_rows(nodes, presence):
@@ -222,10 +223,40 @@ def main():
             selected=listing.curselection()
             if selected and messagebox.askyesno("Remove profile","Remove this saved profile? Active network is unchanged.",parent=dialog):
                 persist([p for i,p in enumerate(profiles) if i!=selected[0]])
+        checking=queue.Queue()
+        check_running=False
+        def verify():
+            nonlocal check_running
+            if check_running: return
+            try:
+                profile=validate(name.get(),url.get())
+            except ValueError as exc:
+                messagebox.showerror("Invalid profile",str(exc),parent=dialog)
+                return
+            check_running=True
+            verification.set("Checking HTTPS broker...")
+            def work():
+                try:
+                    check_broker(profile["server"])
+                    checking.put("Verified: "+profile["server"])
+                except Exception as exc:
+                    checking.put("Verification failed: "+type(exc).__name__)
+            threading.Thread(target=work,daemon=True).start()
+            def result():
+                nonlocal check_running
+                try:
+                    verification.set(checking.get_nowait())
+                    check_running=False
+                except queue.Empty:
+                    dialog.after(150,result)
+            dialog.after(150,result)
+        verification=tk.StringVar(value="")
+        ttk.Label(dialog,textvariable=verification).pack(anchor="w",padx=12)
         buttons=ttk.Frame(dialog)
         buttons.pack(fill="x",padx=12,pady=10)
         ttk.Button(buttons,text="Save profile",command=add).pack(side="left")
         ttk.Button(buttons,text="Remove selected",command=remove).pack(side="left",padx=5)
+        ttk.Button(buttons,text="Test server",command=verify).pack(side="left",padx=5)
         ttk.Button(buttons,text="Close",command=dialog.destroy).pack(side="right")
         refresh_list()
     ttk.Button(controls,text="Broker profiles",command=brokers).pack(side="right",padx=5)
