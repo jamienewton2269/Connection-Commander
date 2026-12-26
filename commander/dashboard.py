@@ -9,6 +9,7 @@ from commander.ru import prepare
 from commander.refresh import run
 from commander.diagnostics import Diagnostics
 from commander.dependencies import discover, install_client, installer_command
+from commander.profiles import load as load_profiles, save as save_profiles, validate
 
 def display_rows(nodes, presence):
     return [(n["identity"],n["name"],n["ipv4"] or "",n["ipv6"] or "",
@@ -165,6 +166,69 @@ def main():
             status.set("Installing network client...")
         else:
             messagebox.showinfo("Connection Commander setup",summary+"\n\nClient enrollment is a separate step.")
+    def brokers():
+        profile_path=Path(a.db).expanduser().parent/"brokers.json"
+        try:
+            profiles=load_profiles(profile_path)
+        except Exception:
+            messagebox.showerror("Broker profiles","Unable to read saved profiles. Existing file preserved.")
+            return
+        dialog=tk.Toplevel(root)
+        dialog.title("Broker profiles")
+        dialog.transient(root)
+        dialog.grab_set()
+        listing=tk.Listbox(dialog,width=75,height=8,exportselection=False)
+        listing.pack(fill="both",expand=True,padx=12,pady=8)
+        name=tk.StringVar()
+        url=tk.StringVar()
+        for label,var in (("Profile name",name),("HTTPS broker URL",url)):
+            ttk.Label(dialog,text=label).pack(anchor="w",padx=12)
+            ttk.Entry(dialog,textvariable=var,width=65).pack(fill="x",padx=12,pady=4)
+        ttk.Label(dialog,text="Example: https://commander.example.com").pack(anchor="w",padx=12)
+        ttk.Label(dialog,text="Saving a profile does not change the active network.").pack(anchor="w",padx=12)
+        def refresh_list():
+            listing.delete(0,tk.END)
+            for profile in profiles:
+                listing.insert(tk.END,profile["name"]+" — "+profile["server"])
+        def select_profile(event):
+            selected=listing.curselection()
+            if selected:
+                profile=profiles[selected[0]]
+                name.set(profile["name"])
+                url.set(profile["server"])
+        listing.bind("<<ListboxSelect>>",select_profile)
+        def persist(candidate):
+            try:
+                save_profiles(profile_path,candidate)
+            except Exception:
+                messagebox.showerror("Broker profiles","Unable to save profiles.",parent=dialog)
+                return False
+            profiles[:]=candidate
+            refresh_list()
+            return True
+        def add():
+            try:
+                profile=validate(name.get(),url.get())
+            except ValueError as exc:
+                messagebox.showerror("Invalid profile",str(exc),parent=dialog)
+                return
+            candidate=[p for p in profiles if p["name"].casefold()!=profile["name"].casefold()]
+            if len(candidate)!=len(profiles) and not messagebox.askyesno("Replace profile","Replace the saved profile with this name?",parent=dialog):
+                return
+            if persist(candidate+[profile]):
+                name.set("")
+                url.set("")
+        def remove():
+            selected=listing.curselection()
+            if selected and messagebox.askyesno("Remove profile","Remove this saved profile? Active network is unchanged.",parent=dialog):
+                persist([p for i,p in enumerate(profiles) if i!=selected[0]])
+        buttons=ttk.Frame(dialog)
+        buttons.pack(fill="x",padx=12,pady=10)
+        ttk.Button(buttons,text="Save profile",command=add).pack(side="left")
+        ttk.Button(buttons,text="Remove selected",command=remove).pack(side="left",padx=5)
+        ttk.Button(buttons,text="Close",command=dialog.destroy).pack(side="right")
+        refresh_list()
+    ttk.Button(controls,text="Broker profiles",command=brokers).pack(side="right",padx=5)
     ttk.Button(controls,text="Setup / dependencies",command=setup).pack(side="right")
     if not dependencies["client"]: root.after(300,setup)
     root.protocol("WM_DELETE_WINDOW",close)
