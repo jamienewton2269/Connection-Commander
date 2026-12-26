@@ -1,0 +1,3 @@
+# Infrastructure independence
+
+Public builds must not require JNS infrastructure. Broker URLs are user-configured HTTPS origins. JNS deployments may supply an optional preset externally. Profiles contain no credentials. Switching servers requires explicit confirmation and authenticated enrollment. Never silently switch the active network or disable TLS verification. Apply the same parameterization to server, relay, DNS, certificate and recovery tooling.
