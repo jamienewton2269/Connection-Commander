@@ -3,7 +3,8 @@ import argparse
 import queue
 import threading
 from pathlib import Path
-from commander.inventory import connect, inventory
+from commander.inventory import connect, inventory, service
+from commander.controller import connect_service
 from commander.refresh import run
 from commander.diagnostics import Diagnostics
 
@@ -36,6 +37,52 @@ def main():
         tree.heading(col,text=col.upper())
         tree.column(col,width=180)
     tree.pack(fill="both",expand=True,padx=12,pady=12)
+    controls=ttk.Frame(root)
+    controls.pack(fill="x",padx=12,pady=8)
+    protocol=tk.StringVar(value="ssh")
+    port=tk.StringVar(value="22")
+    ttk.Combobox(controls,textvariable=protocol,values=("ssh","rdp"),state="readonly",width=8).pack(side="left")
+    ttk.Entry(controls,textvariable=port,width=8).pack(side="left",padx=5)
+    action_events=queue.Queue()
+    action_worker=None
+    def save_profile():
+        selected=tree.selection()
+        if len(selected)!=1:
+            status.set("Select one device first")
+            return
+        try:
+            number=int(port.get())
+            if not 1<=number<=65535: raise ValueError()
+            db=connect(a.db)
+            try: service(db,selected[0],protocol.get(),number)
+            finally: db.close()
+            redraw()
+            status.set("Service profile saved")
+        except Exception:
+            status.set("Unable to save service profile")
+    def connect_selected():
+        nonlocal action_worker
+        selected=tree.selection()
+        if len(selected)!=1 or stop.is_set(): return
+        if action_worker is not None and action_worker.is_alive(): return
+        identity,name=selected[0],protocol.get()
+        def work():
+            db=None
+            try:
+                db=connect(a.db)
+                result=connect_service(db,identity,name)
+                log.record("connection_ok" if result["reachable"] else "connection_failed")
+                action_events.put("Application started" if result["reachable"] else "Service unreachable")
+            except Exception:
+                log.record("connection_failed")
+                action_events.put("Connection could not be started")
+            finally:
+                if db is not None: db.close()
+        action_worker=threading.Thread(target=work,daemon=True)
+        action_worker.start()
+        status.set("Checking selected service...")
+    ttk.Button(controls,text="Save profile",command=save_profile).pack(side="left",padx=5)
+    ttk.Button(controls,text="Connect",command=connect_selected).pack(side="left",padx=5)
     presence={}
     def notify(event):
         log.refresh_event(event)
@@ -67,12 +114,13 @@ def main():
                 status.set("Client unavailable; showing cached inventory")
             changed=True
         if changed: redraw()
+        while not action_events.empty(): status.set(action_events.get_nowait())
         root.after(500,poll)
     def close():
         stop.set()
         status.set("Stopping background refresh...")
         def finish():
-            if worker.is_alive(): root.after(100,finish)
+            if worker.is_alive() or (action_worker is not None and action_worker.is_alive()): root.after(100,finish)
             else:
                 log.record("shutdown")
                 log.close()
