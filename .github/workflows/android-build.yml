@@ -20,7 +20,29 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle -p android :app:assembleDebug
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p verification
+          unzip -t "$apk" > verification/archive.txt
+          "$bt/apksigner" verify --verbose --print-certs "$apk" | tee verification/signature.txt
+          "$bt/zipalign" -c -v 4 "$apk" > verification/alignment.txt
+          "$bt/aapt" dump badging "$apk" | tee verification/manifest.txt
+          grep -F "package: name='xyz.jnsystems.commander'" verification/manifest.txt
+          grep -F "sdkVersion:'26'" verification/manifest.txt
+          grep -F "targetSdkVersion:'35'" verification/manifest.txt
+          sha256sum "$apk" | tee verification/sha256.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-verification
+          path: verification/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: connection-commander-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
