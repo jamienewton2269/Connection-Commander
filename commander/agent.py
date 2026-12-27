@@ -35,7 +35,7 @@ def addresses():
 
 def request(server,identity,token,path,data,timeout=8):
     origin=validate("Directory",server)["server"]
-    if path not in ("/v1/report","/v1/lookup"): raise ValueError("Invalid API path")
+    if path not in ("/v1/report","/v1/lookup","/v1/ice/create","/v1/ice/incoming","/v1/ice/publish","/v1/ice/poll"): raise ValueError("Invalid API path")
     req=urllib.request.Request(origin+path,data=json.dumps(data).encode(),headers={"Content-Type":"application/json","X-Device-ID":identity,"Authorization":"Bearer "+token},method="POST")
     opener=urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl.create_default_context()),NoRedirect())
     with opener.open(req,timeout=timeout) as response:
