@@ -20,3 +20,11 @@ Aurora VPN handshake and SAGE-to-Aurora ping verified after temporary route and 
 5. Local Android installation diagnosis, independent-network direct tests, and proof of no relay.
 
 Distinguish implemented, compiled, tested, deployed and commissioned. Continue independent development despite deferred phone acceptance. No claim of production readiness.
+
+## Aurora acceptance update — 2026-12-27
+- CI run 52153643305 completed successfully, including APK verification; artifact 17992854213.
+- User confirmed local wireless ADB installation success and supplied screenshot of running credential-management UI.
+- Original installation failure cause remains unknown. Latest installation and launch acceptance passed.
+- Screenshot shows clipped title; correct system-bar insets for target SDK 35.
+- Credential encryption persistence, authenticated lookup, production enrollment and independent network negotiation remain unverified.
+- MCP remote execution unavailable; manual local ADB used successfully.
