@@ -20,8 +20,11 @@ jobs:
       - run: python -m pip install pyinstaller==6.12.0
       - run: python -m PyInstaller --clean --noconfirm --onefile --console --name ConnectionCommander --paths . commander/direct_cli.py
       - run: .\dist\ConnectionCommander.exe --help
+      - run: python -m PyInstaller --clean --noconfirm --onefile --windowed --name ConnectionCommanderDashboard --paths . commander/direct_dashboard.py
       - uses: actions/upload-artifact@v4
         with:
           name: ConnectionCommander-Windows
-          path: dist/ConnectionCommander.exe
+          path: |
+            dist/ConnectionCommander.exe
+            dist/ConnectionCommanderDashboard.exe
           if-no-files-found: error

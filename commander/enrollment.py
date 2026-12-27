@@ -22,7 +22,7 @@ def identifier(value):
 
 def service_map(services):
     if not isinstance(services, dict) or any(
-        kind not in ("ru", "rdp", "ssh") or type(port) is not int or not 1 <= port <= 65535
+        kind not in ("ru", "rdp", "ssh", "vnc") or type(port) is not int or not 1 <= port <= 65535
         for kind, port in services.items()
     ):
         raise ValueError("invalid services")

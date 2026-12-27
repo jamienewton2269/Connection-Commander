@@ -3,14 +3,14 @@ import hashlib
 import hmac
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from commander.directory import open_directory,report,lookup
+from commander.directory import open_directory,report,lookup,list_devices
 
 def handler(db_path, credentials):
     # credentials maps authenticated device identity to (owner, SHA256 token digest).
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args): pass
         def reply(self,status,data):
-            body=json.dumps(data).encode()
+            body=json.dumps(data,ensure_ascii=False).encode()
             self.send_response(status)
             self.send_header("Content-Type","application/json")
             self.send_header("Cache-Control","no-store")
@@ -18,7 +18,7 @@ def handler(db_path, credentials):
             self.end_headers()
             self.wfile.write(body)
         def do_POST(self):
-            if self.path not in ("/v1/report","/v1/lookup"):
+            if self.path not in ("/v1/report","/v1/lookup","/v1/list"):
                 return self.reply(404,{"error":"not found"})
             identity=self.headers.get("X-Device-ID","")
             auth=self.headers.get("Authorization","")
@@ -36,6 +36,8 @@ def handler(db_path, credentials):
                     if self.path=="/v1/report":
                         report(db,entry[0],identity,data["name"],data["addresses"],data["services"])
                         result={"ok":True}
+                    elif self.path=="/v1/list":
+                        result=list_devices(db,entry[0],data.get("after",""))
                     else:
                         result=lookup(db,entry[0],data["identity"])
                 finally: db.close()

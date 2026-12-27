@@ -5,14 +5,15 @@ import threading
 from pathlib import Path
 from commander.directory_api import server
 from commander.agent import run, addresses, request
-from commander.direct_launch import connect
+from commander.direct_launch import connect, connect_native
 from commander.enrollment import prepare_config, enroll_digest
 from commander.local_networks import detect
+from commander.presence import fetch_devices
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="mode",required=True)
-    for mode in ("serve","agent","connect","report-once","prepare","enroll"):
+    for mode in ("serve","agent","connect","report-once","prepare","enroll","list","dashboard"):
         p=sub.add_parser(mode)
         p.add_argument("--config",required=True,type=Path)
         if mode=="prepare":
@@ -26,7 +27,7 @@ def main():
             p.add_argument("--digest",required=True)
         if mode=="connect":
             p.add_argument("target")
-            p.add_argument("service",choices=["ru","rdp","ssh"])
+            p.add_argument("service",choices=["ru","rdp","ssh","vnc"])
             p.add_argument("--local-network",action="append",default=[])
             p.add_argument("--username")
     args=parser.parse_args()
@@ -48,6 +49,13 @@ def main():
             except KeyboardInterrupt: pass
         return 0
     common=(config["server"],config["identity"],config["token"])
+    if args.mode=="list":
+        print(json.dumps(fetch_devices(*common)))
+        return 0
+    if args.mode=="dashboard":
+        from commander.direct_dashboard import show
+        show(*common)
+        return 0
     if args.mode=="report-once":
         result=request(*common,"/v1/report",{"name":config["name"],"addresses":addresses(),"services":config["services"]})
         print(json.dumps(result))
@@ -57,7 +65,7 @@ def main():
         try: run(*common,config["name"],config["services"],stop,lambda event:print(json.dumps(event),flush=True))
         except KeyboardInterrupt: stop.set()
         return 0
-    result=connect(*common,args.target,args.service,args.local_network or detect(),args.username)
+    result=(connect_native if args.service=="vnc" else connect)(*common,args.target,args.service,args.local_network or detect(),args.username)
     print(json.dumps(result))
     return 0 if result.get("reachable") else 1
 
