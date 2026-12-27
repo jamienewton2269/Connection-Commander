@@ -2,8 +2,11 @@
 import hashlib
 import hmac
 import json
+import threading
+import time
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from commander.directory import open_directory,report,lookup
+from commander.directory import open_directory,report,lookup,list_devices
 
 from commander.ice_signalling import Signalling
 from commander.enrollment import Enrollment
@@ -13,13 +16,27 @@ ICE_PATHS = ('/v1/ice/create','/v1/ice/incoming','/v1/ice/publish','/v1/ice/poll
 def handler(db_path, credentials):
     signalling=Signalling()
     enrollment=Enrollment(db_path)
+    # Global bounded enrollment budget; proxy is loopback, so do not trust
+    # spoofable forwarded IP headers. High-entropy invites need no PIN lockout.
+    attempts=deque()
+    attempt_lock=threading.Lock()
+    def allow_enrollment():
+        with attempt_lock:
+            now=time.monotonic()
+            while attempts and attempts[0] <= now-60: attempts.popleft()
+            if len(attempts)>=120: return False
+            attempts.append(now)
+            return True
     def credential(identity):
         return credentials.get(identity) or enrollment.credential(identity)
     # credentials maps authenticated device identity to (owner, SHA256 token digest).
     class Handler(BaseHTTPRequestHandler):
+        def setup(self):
+            self.request.settimeout(10)
+            super().setup()
         def log_message(self,*args): pass
         def reply(self,status,data):
-            body=json.dumps(data).encode()
+            body=json.dumps(data,ensure_ascii=False).encode()
             self.send_response(status)
             self.send_header("Content-Type","application/json")
             self.send_header("Cache-Control","no-store")
@@ -28,15 +45,16 @@ def handler(db_path, credentials):
             self.wfile.write(body)
         def do_POST(self):
             if self.path == "/v1/enroll":
+                if not allow_enrollment(): return self.reply(429,{"error":"enrollment temporarily busy"})
                 try:
                     length=int(self.headers.get("Content-Length","0"))
                     if not 0<length<=1024: raise ValueError()
                     data=json.loads(self.rfile.read(length))
                     if not isinstance(data,dict): raise ValueError()
-                    return self.reply(200,enrollment.redeem(data["invitation"]))
+                    return self.reply(200,enrollment.redeem(data["invitation"],credentials))
                 except PermissionError: return self.reply(403,{"error":"invalid invitation"})
-                except (ValueError,TypeError,KeyError): return self.reply(400,{"error":"invalid request"})
-            if self.path not in ("/v1/report","/v1/lookup")+ICE_PATHS:
+                except (ValueError,TypeError,KeyError,UnicodeError): return self.reply(400,{"error":"invalid request"})
+            if self.path not in ("/v1/report","/v1/lookup","/v1/list")+ICE_PATHS:
                 return self.reply(404,{"error":"not found"})
             identity=self.headers.get("X-Device-ID","")
             auth=self.headers.get("Authorization","")
@@ -69,6 +87,8 @@ def handler(db_path, credentials):
                     if self.path=="/v1/report":
                         report(db,entry[0],identity,data["name"],data["addresses"],data["services"])
                         result={"ok":True}
+                    elif self.path=="/v1/list":
+                        result=list_devices(db,entry[0],data.get("after",""))
                     else:
                         result=lookup(db,entry[0],data["identity"])
                 finally: db.close()

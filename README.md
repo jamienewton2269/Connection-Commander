@@ -1,11 +1,66 @@
 # Connection Commander
 
-Self-hosted, application-independent remote node directory and automated WireGuard connection broker.
+Self-hosted, application-independent direct endpoint directory. The server handles
+only authenticated device reporting and lookup; it never relays application or
+WireGuard traffic. Client software is portable and requires a user-supplied
+compatible HTTPS broker origin. There is no mandatory VPN.
 
-Status: v2.0 design; legacy laboratory relay exists, but the new broker is not yet implemented or deployed.
+Status: native direct-only directory, endpoint reporting, direct reachability and
+native SSH/RDP or manual Remote Utilities handoff are implemented. Automatic
+public NAT traversal and temporary direct peer WireGuard negotiation remain
+outstanding. The legacy RU laboratory and VPN prototypes are retained separately,
+not the active direct-only client architecture.
 
-Production target: Fasthosts VM, `commander.jnsystems.xyz` (Cloudflare DNS-only; records and origin addresses pending). Development: isolated Debian LXC.
+See [direct-only mandate](docs/direct-only-mandate.md) and
+[commissioning](docs/direct-commissioning.md). No project license selected yet.
+Raw captures, credentials and private infrastructure details are excluded.
 
-Initial acceptance: unmodified Remote Utilities Host and Viewer communicating by direct IP over a private overlay, without the Windows RU Server. Existing authentication and licensing remain intact.
+## Local device dashboard
 
-See [architecture](docs/architecture.md) and [roadmap](docs/roadmap.md). No project license selected yet. Raw captures, credentials and private infrastructure details are excluded.
+Use your own enrolled endpoint configuration, not the server configuration:
+
+```
+python -m commander.direct_cli dashboard --config private/agent.json
+python -m commander.direct_cli list --config private/agent.json
+```
+
+The Windows standalone Dashboard executable defaults to
+`%LOCALAPPDATA%\ConnectionCommander\private\agent.json`; override with `--config`.
+Presence refreshes every 30 seconds (90-second online threshold), showing the
+last successful heartbeat in UTC. An unavailable directory marks cached rows
+Unknown, not Offline. The list is scoped to the existing authenticated device
+group; no public dashboard is opened. Offline rows retain the last advertised
+technology icons, disabled until the host reports again. The local agent
+advertises only configured services (ru, rdp, ssh, vnc), not arbitrary ports;
+a device heartbeat does not establish application availability. Clicking a
+technology always rechecks the current record and direct TCP reachability.
+
+Windows uses Remote Desktop Connection, OpenSSH, Remote Utilities Viewer and a
+compatible VNC viewer (TigerVNC, TightVNC or UltraVNC). Linux supports FreeRDP,
+OpenSSH in a local terminal and VNC; missing local clients are reported. Native
+clients retain their own authentication and transport security policies. RU
+uses the [vendor's documented create/full-control launch options](https://www.remoteutilities.com/support/docs/viewer-parameters/)
+with an endpoint-specific address book name; no passwords are supplied.
+VNC uses the [explicit-port syntax](https://tigervnc.org/doc/vncviewer.html).
+Use the VNC viewer's secure transport settings, not unencrypted VNC on an
+untrusted network. No application relay or VPN is introduced.
+
+## Local per-device SSH profiles
+
+For a device that needs its own SSH login or key, configure an OpenSSH Host alias
+in the user's local SSH configuration (User, IdentityFile, HostKeyAlias and
+verified known-host entry as appropriate). In the same private directory as
+agent.json, create ssh-aliases.json mapping the enrolled device identifier to
+that alias. An example format is:
+
+```json
+{"phone-device-id": "my-phone-ssh"}
+```
+
+The alias is local only; the directory does not receive or provide it. The GUI
+always resolves the current numeric address and advertised port, checks direct
+reachability, and passes these explicitly to OpenSSH. Saved profile credentials
+are not sent to Fasthosts. Proxy use is disabled for alias launches, host-key
+verification is strict, and the optional global username entry is ignored for a
+saved device-specific profile. “Started client” means the process launched,
+not that authentication or the remote desktop succeeded.

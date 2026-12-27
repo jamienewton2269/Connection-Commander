@@ -35,7 +35,7 @@ def addresses():
 
 def request(server,identity,token,path,data,timeout=8):
     origin=validate("Directory",server)["server"]
-    if path not in ("/v1/report","/v1/lookup","/v1/ice/create","/v1/ice/incoming","/v1/ice/publish","/v1/ice/poll"): raise ValueError("Invalid API path")
+    if path not in ("/v1/report","/v1/lookup","/v1/list","/v1/ice/create","/v1/ice/incoming","/v1/ice/publish","/v1/ice/poll"): raise ValueError("Invalid API path")
     req=urllib.request.Request(origin+path,data=json.dumps(data).encode(),headers={"Content-Type":"application/json","X-Device-ID":identity,"Authorization":"Bearer "+token},method="POST")
     opener=urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl.create_default_context()),NoRedirect())
     with opener.open(req,timeout=timeout) as response:
@@ -57,3 +57,22 @@ def run(server,identity,token,name,services,stop,notify,interval=30,discover=add
             delay=min(60,delay*2)
         notify(event)
         if stop.wait(delay): break
+
+def redeem_invitation(server, invitation, timeout=8):
+    """Redeem one high-entropy invitation over verified TLS, never follow redirects."""
+    import re
+    origin=validate("Directory",server)["server"]
+    if not isinstance(invitation,str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",invitation):
+        raise ValueError("Invalid invitation")
+    req=urllib.request.Request(origin+"/v1/enroll",data=json.dumps({"invitation":invitation}).encode(),
+                               headers={"Content-Type":"application/json"},method="POST")
+    opener=urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl.create_default_context()),NoRedirect())
+    with opener.open(req,timeout=timeout) as response:
+        raw=response.read(1025)
+        if len(raw)>1024: raise ValueError("Oversized enrollment response")
+        data=json.loads(raw)
+    if not isinstance(data,dict) or set(data)!={"identity","token"} or any(
+        not isinstance(data[k],str) for k in data
+    ) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",data["identity"]) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",data["token"]):
+        raise ValueError("Invalid enrollment response")
+    return data
