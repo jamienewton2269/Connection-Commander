@@ -14,3 +14,33 @@ not the active direct-only client architecture.
 See [direct-only mandate](docs/direct-only-mandate.md) and
 [commissioning](docs/direct-commissioning.md). No project license selected yet.
 Raw captures, credentials and private infrastructure details are excluded.
+
+## Local device dashboard
+
+Use your own enrolled endpoint configuration, not the server configuration:
+
+```
+python -m commander.direct_cli dashboard --config private/agent.json
+python -m commander.direct_cli list --config private/agent.json
+```
+
+The Windows standalone Dashboard executable defaults to
+`%LOCALAPPDATA%\ConnectionCommander\private\agent.json`; override with `--config`.
+Presence refreshes every 30 seconds (90-second online threshold), showing the
+last successful heartbeat in UTC. An unavailable directory marks cached rows
+Unknown, not Offline. The list is scoped to the existing authenticated device
+group; no public dashboard is opened. Offline rows retain the last advertised
+technology icons, disabled until the host reports again. The local agent
+advertises only configured services (ru, rdp, ssh, vnc), not arbitrary ports;
+a device heartbeat does not establish application availability. Clicking a
+technology always rechecks the current record and direct TCP reachability.
+
+Windows uses Remote Desktop Connection, OpenSSH, Remote Utilities Viewer and a
+compatible VNC viewer (TigerVNC, TightVNC or UltraVNC). Linux supports FreeRDP,
+OpenSSH in a local terminal and VNC; missing local clients are reported. Native
+clients retain their own authentication and transport security policies. RU
+uses the [vendor's documented create/full-control launch options](https://www.remoteutilities.com/support/docs/viewer-parameters/)
+with an endpoint-specific address book name; no passwords are supplied.
+VNC uses the [explicit-port syntax](https://tigervnc.org/doc/vncviewer.html).
+Use the VNC viewer's secure transport settings, not unencrypted VNC on an
+untrusted network. No application relay or VPN is introduced.
