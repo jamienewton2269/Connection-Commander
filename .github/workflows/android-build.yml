@@ -19,7 +19,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle -p android :app:assembleDebug
+      - run: gradle -p android :app:assembleDebug :app:assemblePilot
       - name: Verify APK
         shell: bash
         run: |
@@ -35,6 +35,17 @@ jobs:
           grep -F "sdkVersion:'26'" verification/manifest.txt
           grep -F "targetSdkVersion:'35'" verification/manifest.txt
           sha256sum "$apk" | tee verification/sha256.txt
+      - name: Verify pilot APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/pilot/app-pilot.apk
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/apksigner" verify --verbose --print-certs "$apk" | tee verification/pilot-signature.txt
+          "$bt/zipalign" -c -v 4 "$apk" > verification/pilot-alignment.txt
+          "$bt/aapt" dump badging "$apk" | tee verification/pilot-manifest.txt
+          grep -F "package: name='xyz.jnsystems.commander.pilot'" verification/pilot-manifest.txt
+          sha256sum "$apk" | tee verification/pilot-sha256.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -45,4 +56,9 @@ jobs:
         with:
           name: connection-commander-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: connection-commander-android-pilot
+          path: android/app/build/outputs/apk/pilot/app-pilot.apk
           if-no-files-found: error

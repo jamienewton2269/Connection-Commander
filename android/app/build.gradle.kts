@@ -11,6 +11,16 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "0.2.0"
+        manifestPlaceholders["appLabel"] = "Connection Commander"
+    }
+    buildTypes {
+        create("pilot") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".pilot"
+            versionNameSuffix = "-pilot"
+            manifestPlaceholders["appLabel"] = "Connection Commander Pilot"
+            matchingFallbacks += listOf("debug")
+        }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

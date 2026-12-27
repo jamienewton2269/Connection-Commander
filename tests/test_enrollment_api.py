@@ -13,7 +13,7 @@ class EnrollmentApiTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = str(Path(tmp) / "directory.sqlite")
             store = Enrollment(path)
-            http = server(path, {}, 0)
+            http = server(path, {"static-device": ("test-org", "unused")}, 0)
             worker = threading.Thread(target=http.serve_forever, daemon=True)
             worker.start()
             def post(route, body, credentials=None):
@@ -28,14 +28,16 @@ class EnrollmentApiTests(unittest.TestCase):
                     with error:
                         return error.code, json.load(error)
             try:
-                invite = store.issue("test-org", "test-device")
+                reserved = store.issue("test-org", "static-device")
+                self.assertEqual(post("/v1/enroll", {"invitation": reserved})[0], 403)
+                invite = store.issue("test-org", "test.device")
                 status, device = post("/v1/enroll", {"invitation": invite})
                 self.assertEqual(status, 200)
                 self.assertEqual(post("/v1/enroll", {"invitation": invite})[0], 403)
                 self.assertEqual(post("/v1/report", {"name":"Test","addresses":["192.0.2.1"],"services":{"ssh":22}}, device)[0], 200)
-                self.assertEqual(post("/v1/lookup", {"identity":"test-device"}, device)[0], 200)
-                store.revoke("test-device")
-                self.assertEqual(post("/v1/lookup", {"identity":"test-device"}, device)[0], 401)
+                self.assertEqual(post("/v1/lookup", {"identity":"test.device"}, device)[0], 200)
+                store.revoke("test.device")
+                self.assertEqual(post("/v1/lookup", {"identity":"test.device"}, device)[0], 401)
                 self.assertEqual(post("/v1/ice/incoming", {}, device)[0], 401)
             finally:
                 http.shutdown()
