@@ -18,14 +18,28 @@ class MainActivity : Activity() {
         val server=field("Directory HTTPS URL","https://commander.jnsystems.xyz")
         val identity=field("Enrolled device identity")
         val token=field("Device token").apply { inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        val store=CredentialStore(this)
+        token.isSaveEnabled=false
+        token.importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+        val remember=CheckBox(this).apply { text="Remember credentials on this device"; panel.addView(this) }
         val peer=field("Remote device identity")
         val result=TextView(this).apply { text="Enter enrolled device details"; setTextIsSelectable(true) }
         val button=Button(this).apply { text="Discover remote device" }
         panel.addView(button); panel.addView(result)
+        try {
+            store.load()?.let { server.setText(it.origin); identity.setText(it.identity); token.setText(it.token); remember.isChecked=true }
+        } catch(e: Exception) { result.text="Saved credentials unavailable; enter details again" }
+        val forget=Button(this).apply { text="Forget saved credentials" }
+        panel.addView(forget)
+        forget.setOnClickListener {
+            try { store.clear(); token.setText(""); remember.isChecked=false; result.text="Saved credentials removed" }
+            catch(e: Exception) { result.text="Could not clear saved credentials" }
+        }
         button.setOnClickListener {
             val origin=server.text.toString().trim(); val id=identity.text.toString().trim()
             val secret=token.text.toString(); val target=peer.text.toString().trim()
-            button.isEnabled=false
+            val persist=remember.isChecked
+            button.isEnabled=false; forget.isEnabled=false
             Thread {
                 val output=try {
                     val u=URI(origin)
@@ -45,11 +59,13 @@ class MainActivity : Activity() {
                                 val out=java.io.ByteArrayOutputStream(); val buf=ByteArray(1024)
                                 while(true) { val n=input.read(buf); if(n<0) break; require(out.size()+n<=16384); out.write(buf,0,n) }; out.toByteArray()
                             }
-                            JSONObject(String(bytes,Charsets.UTF_8)).toString(2)
+                            val response=JSONObject(String(bytes,Charsets.UTF_8)).toString(2)
+                            if(persist) store.save(CredentialStore.Credentials(origin,id,secret)) else store.clear()
+                            response
                         }
                     } finally { c.disconnect() }
                 } catch(e: Exception) { "Discovery failed: "+e.javaClass.simpleName }
-                runOnUiThread { result.text=output; button.isEnabled=true }
+                runOnUiThread { result.text=output; button.isEnabled=true; forget.isEnabled=true }
             }.start()
         }
         setContentView(scroll)
