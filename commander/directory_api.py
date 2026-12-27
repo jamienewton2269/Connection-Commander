@@ -41,15 +41,15 @@ def handler(db_path, credentials):
             self.send_header("Content-Type","application/json")
             self.send_header("Cache-Control","no-store")
             self.send_header("Content-Length",str(len(body)))
+            self.send_header("Connection","close")
+            self.close_connection=True
             self.end_headers()
             self.wfile.write(body)
         def do_POST(self):
-            if self.path == "/v1/enroll":
+            # Drain a bounded request body before an early 401/403/404/429.\n            # Closing with unread data can reset Windows TCP connections,\n            # hiding the valid HTTP response from the client. Never parse\n            # unauthenticated directory data or accept an unbounded body.\n            try:\n                lengths=self.headers.get_all("Content-Length",[])\n                if len(lengths)>1 or self.headers.get("Transfer-Encoding"): raise ValueError()\n                length=int(lengths[0]) if lengths else 0\n                limit=1024 if self.path=="/v1/enroll" else 16384\n                if not 0<=length<=limit: raise ValueError()\n                raw=self.rfile.read(length)\n                if len(raw)!=length: raise ValueError()\n            except (ValueError,TimeoutError): return self.reply(400,{"error":"invalid request"})\n            if self.path == "/v1/enroll":
                 if not allow_enrollment(): return self.reply(429,{"error":"enrollment temporarily busy"})
                 try:
-                    length=int(self.headers.get("Content-Length","0"))
-                    if not 0<length<=1024: raise ValueError()
-                    data=json.loads(self.rfile.read(length))
+                    data=json.loads(raw)
                     if not isinstance(data,dict): raise ValueError()
                     return self.reply(200,enrollment.redeem(data["invitation"],credentials))
                 except PermissionError: return self.reply(403,{"error":"invalid invitation"})
@@ -63,9 +63,7 @@ def handler(db_path, credentials):
             if not entry or not auth.startswith("Bearer ") or not hmac.compare_digest(digest,entry[1]):
                 return self.reply(401,{"error":"unauthorized"})
             try:
-                length=int(self.headers.get("Content-Length","0"))
-                if not 0<length<=16384: raise ValueError()
-                data=json.loads(self.rfile.read(length))
+                data=json.loads(raw)
                 if not isinstance(data,dict): raise ValueError()
                 owner=entry[0]
                 if self.path in ICE_PATHS:
