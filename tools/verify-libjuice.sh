@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 git clone -q --depth 1 --branch v1.7.6 https://github.com/paullouisageneau/libjuice.git "$d/juice"
@@ -16,3 +17,10 @@ grep -q '^Success$' "$d/result"
 test "$(grep -c '^Local candidate  [12]: .* typ host' "$d/result")" -eq 2
 test "$(grep -c '^Remote candidate [12]: .* typ host' "$d/result")" -eq 2
 printf 'PASS: both agents exchanged data over direct host candidates\n'
+
+# Verify the same native library through both Python endpoint adapters and
+# authenticated directory signalling, not just libjuice's standalone C test.
+cd "$repo"
+bind=$(python -c 'from commander.agent import addresses; import ipaddress; print(next(a for a in addresses() if ipaddress.ip_address(a).version==4))')
+PYTHONPATH=. timeout 30 python tools/test_ice_agent.py "$d/juice/libjuice.so" "$bind"
+PYTHONPATH=. timeout 40 python tools/test_ice_session.py "$d/juice/libjuice.so" "$bind"
