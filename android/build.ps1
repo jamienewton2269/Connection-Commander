@@ -16,6 +16,6 @@ $Classes=@(Get-ChildItem (Join-Path $Out 'classes') -Recurse -Filter '*.class' |
 Run (Join-Path $Tools 'd8.bat') (@('--min-api','26','--lib',$Jar,'--output',(Join-Path $Out 'dex'))+$Classes)
 Run 'jar.exe' @('uf',(Join-Path $Out 'base.apk'),'-C',(Join-Path $Out 'dex'),'classes.dex')
 Run (Join-Path $Tools 'zipalign.exe') @('-f','4',(Join-Path $Out 'base.apk'),(Join-Path $Out 'aligned.apk'))
-Run (Join-Path $Tools 'apksigner.bat') @('sign','--ks',$Keystore,'--ks-key-alias',$KeyAlias,'--ks-pass',('file:'+$PasswordFile),'--key-pass',('file:'+$PasswordFile),'--out',(Join-Path $Out 'ConnectionCommander.apk'),(Join-Path $Out 'aligned.apk'))
+Run (Join-Path $Tools 'apksigner.bat') @('sign','--ks',$Keystore,'--ks-key-alias',$KeyAlias,'--ks-pass',('file:'+$PasswordFile),'--out',(Join-Path $Out 'ConnectionCommander.apk'),(Join-Path $Out 'aligned.apk'))
 Run (Join-Path $Tools 'apksigner.bat') @('verify','--verbose','--print-certs',(Join-Path $Out 'ConnectionCommander.apk'))
 Get-FileHash (Join-Path $Out 'ConnectionCommander.apk') -Algorithm SHA256

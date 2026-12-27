@@ -1,0 +1,28 @@
+name: Android APK build verification
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Verify reproducible APK with disposable CI signing key
+        shell: bash
+        run: |
+          umask 077
+          openssl rand -base64 32 > "$RUNNER_TEMP/commander-ci-pass"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/commander-ci.p12" -storetype PKCS12 -alias commander -storepass:file "$RUNNER_TEMP/commander-ci-pass" -keyalg RSA -keysize 3072 -validity 3 -dname 'CN=Disposable CI test key'
+          COMMANDER_KEYSTORE="$RUNNER_TEMP/commander-ci.p12" COMMANDER_KEYPASS_FILE="$RUNNER_TEMP/commander-ci-pass" bash android/build.sh
+          ls -lh android/out/ConnectionCommander.apk
+          rm -f "$RUNNER_TEMP/commander-ci.p12" "$RUNNER_TEMP/commander-ci-pass"
