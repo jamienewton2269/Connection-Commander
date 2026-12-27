@@ -16,7 +16,7 @@ def connect(server,identity,token,target,service,local_networks=(),username=None
     return dict(result,pid=process.pid)
 
 
-def connect_native(server,identity,token,target,service,local_networks=(),username=None):
+def connect_native(server,identity,token,target,service,local_networks=(),username=None,ssh_alias=None):
     from commander.native import launch_native
     if service not in ("ru","rdp","ssh","vnc"):
         raise ValueError("Unsupported service")
@@ -25,5 +25,8 @@ def connect_native(server,identity,token,target,service,local_networks=(),userna
         return result
     if result.get("mode")!="direct":
         raise RuntimeError("Non-direct transport prohibited")
-    process=launch_native(service,result["address"],result["port"],username)
+    if ssh_alias is not None and service=="ssh":
+        process=launch_native(service,result["address"],result["port"],None,ssh_alias)
+    else:
+        process=launch_native(service,result["address"],result["port"],username)
     return dict(result,pid=process.pid)

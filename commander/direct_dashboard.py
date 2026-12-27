@@ -5,6 +5,7 @@ import threading
 from commander.presence import fetch_devices
 from commander.direct_launch import connect_native
 from commander.local_networks import detect
+from commander.ssh_profiles import load_aliases
 
 SERVICES=("rdp","ru","ssh","vnc")
 LABELS={"rdp":"▣ RDP","ru":"▣ RU","ssh":">_ SSH","vnc":"▣ VNC"}
@@ -15,7 +16,8 @@ def row_model(record, current=True):
             "seen":seen.strftime("%d %b %Y %H:%M:%S UTC"),
             "icons":[(kind,current and record["online"]) for kind in SERVICES if kind in record["services"]]}
 
-def show(server,identity,token):
+def show(server,identity,token,ssh_aliases=None):
+    ssh_aliases=ssh_aliases or {}
     import tkinter as tk
     from tkinter import ttk
     root=tk.Tk()
@@ -69,13 +71,14 @@ def show(server,identity,token):
             return
         busy.add((target,kind))
         user=username.get().strip() or None
+        alias=ssh_aliases.get(target) if kind=='ssh' else None
         message.set("Checking direct route to "+record["name"]+"…")
         redraw()
         def work():
             try:
-                result=connect_native(server,identity,token,target,kind,detect(),user)
+                result=connect_native(server,identity,token,target,kind,detect(),user,ssh_alias=alias)
                 if result.get("reachable"):
-                    text="Opened "+kind.upper()+" client at "+result["address"]+":"+str(result["port"])+". Authenticate in the local client."
+                    text="Started "+kind.upper()+" client at "+result["address"]+":"+str(result["port"])+". Client handles authentication; check its session window."
                 else:
                     text={"offline_or_unknown":"Host is offline or unregistered.","service_unavailable":"Service no longer advertised.","no_direct_route":"No reachable direct route. No relay was attempted."}.get(result.get("reason"),"Direct connection unavailable.")
             except FileNotFoundError:
@@ -144,7 +147,7 @@ if __name__=="__main__":
     args=p.parse_args()
     try:
         conf=json.loads(args.config.read_text(encoding="utf-8"))
-        show(conf["server"],conf["identity"],conf["token"])
+        show(conf["server"],conf["identity"],conf["token"],load_aliases(args.config))
     except (OSError,ValueError,KeyError):
         import tkinter as tk
         from tkinter import messagebox

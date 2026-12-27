@@ -54,7 +54,8 @@ def main():
         return 0
     if args.mode=="dashboard":
         from commander.direct_dashboard import show
-        show(*common)
+        from commander.ssh_profiles import load_aliases
+        show(*common,load_aliases(args.config))
         return 0
     if args.mode=="report-once":
         result=request(*common,"/v1/report",{"name":config["name"],"addresses":addresses(),"services":config["services"]})
