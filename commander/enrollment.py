@@ -33,7 +33,7 @@ class Enrollment:
             db.execute("INSERT INTO enrollment_invites VALUES (?,?,?,?)", (digest(invitation), identity, owner, self.clock()+300))
         return invitation
 
-    def redeem(self, invitation):
+    def redeem(self, invitation, reserved=()):
         if not isinstance(invitation, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", invitation):
             raise PermissionError("invalid invitation")
         token = secrets.token_urlsafe(32)
@@ -43,6 +43,8 @@ class Enrollment:
             if row is None:
                 raise PermissionError("invalid invitation")
             identity, owner = row
+            if identity in reserved:
+                raise PermissionError("invalid invitation")
             db.execute("INSERT INTO enrollment_devices(identity,owner,digest) VALUES (?,?,?)", (identity,owner,digest(token)))
             db.execute("DELETE FROM enrollment_invites WHERE digest=?", (digest(invitation),))
         return {"identity": identity, "token": token}

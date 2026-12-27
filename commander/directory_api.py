@@ -33,7 +33,7 @@ def handler(db_path, credentials):
                     if not 0<length<=1024: raise ValueError()
                     data=json.loads(self.rfile.read(length))
                     if not isinstance(data,dict): raise ValueError()
-                    return self.reply(200,enrollment.redeem(data["invitation"]))
+                    return self.reply(200,enrollment.redeem(data["invitation"], credentials))
                 except PermissionError: return self.reply(403,{"error":"invalid invitation"})
                 except (ValueError,TypeError,KeyError): return self.reply(400,{"error":"invalid request"})
             if self.path not in ("/v1/report","/v1/lookup")+ICE_PATHS:
