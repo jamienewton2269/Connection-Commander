@@ -44,3 +44,23 @@ with an endpoint-specific address book name; no passwords are supplied.
 VNC uses the [explicit-port syntax](https://tigervnc.org/doc/vncviewer.html).
 Use the VNC viewer's secure transport settings, not unencrypted VNC on an
 untrusted network. No application relay or VPN is introduced.
+
+## Local per-device SSH profiles
+
+For a device that needs its own SSH login or key, configure an OpenSSH Host alias
+in the user's local SSH configuration (User, IdentityFile, HostKeyAlias and
+verified known-host entry as appropriate). In the same private directory as
+agent.json, create ssh-aliases.json mapping the enrolled device identifier to
+that alias. An example format is:
+
+```json
+{"phone-device-id": "my-phone-ssh"}
+```
+
+The alias is local only; the directory does not receive or provide it. The GUI
+always resolves the current numeric address and advertised port, checks direct
+reachability, and passes these explicitly to OpenSSH. Saved profile credentials
+are not sent to Fasthosts. Proxy use is disabled for alias launches, host-key
+verification is strict, and the optional global username entry is ignored for a
+saved device-specific profile. “Started client” means the process launched,
+not that authentication or the remote desktop succeeded.

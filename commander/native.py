@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 from commander.launch import command
+from commander.ssh_profiles import validate_alias
 
 def find_client(names,windows_paths=()):
     for name in names:
@@ -24,14 +25,20 @@ def find_client(names,windows_paths=()):
                     return str(path)
     raise FileNotFoundError("Install the matching local client")
 
-def native_command(protocol,address,port,username=None):
+def native_command(protocol,address,port,username=None,ssh_alias=None):
     ip=ipaddress.ip_address(address)
     if type(port) is not int or not 1<=port<=65535:
         raise ValueError("Invalid port")
     host=str(ip)
     endpoint=f"[{host}]:{port}" if ip.version==6 else f"{host}:{port}"
     if protocol=="ssh":
-        args=command(protocol,host,port,username)
+        if ssh_alias is not None:
+            alias=validate_alias(ssh_alias)
+            # The address always comes from a fresh direct directory lookup.
+            # The device-local alias chooses only the user's SSH identity/profile.
+            args=['ssh','-p',str(port),'-o','HostName='+host,'-o','ProxyCommand=none','-o','ProxyJump=none','-o','StrictHostKeyChecking=yes',alias]
+        else:
+            args=command(protocol,host,port,username)
         args[0]=find_client(("ssh.exe","ssh") if sys.platform=="win32" else ("ssh",))
         if sys.platform.startswith("linux"):
             args=[find_client(("x-terminal-emulator","xterm")),"-e"]+args
@@ -60,8 +67,8 @@ def native_command(protocol,address,port,username=None):
         return [viewer,vnc_endpoint]
     raise ValueError("Unsupported protocol")
 
-def launch_native(protocol,address,port,username=None):
-    args=native_command(protocol,address,port,username)
+def launch_native(protocol,address,port,username=None,ssh_alias=None):
+    args=(native_command(protocol,address,port,username,ssh_alias) if ssh_alias is not None else native_command(protocol,address,port,username))
     options={"shell":False}
     if protocol=="ssh" and sys.platform=="win32":
         options["creationflags"]=subprocess.CREATE_NEW_CONSOLE
