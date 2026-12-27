@@ -46,7 +46,20 @@ def handler(db_path, credentials):
             self.end_headers()
             self.wfile.write(body)
         def do_POST(self):
-            # Drain a bounded request body before an early 401/403/404/429.\n            # Closing with unread data can reset Windows TCP connections,\n            # hiding the valid HTTP response from the client. Never parse\n            # unauthenticated directory data or accept an unbounded body.\n            try:\n                lengths=self.headers.get_all("Content-Length",[])\n                if len(lengths)>1 or self.headers.get("Transfer-Encoding"): raise ValueError()\n                length=int(lengths[0]) if lengths else 0\n                limit=1024 if self.path=="/v1/enroll" else 16384\n                if not 0<=length<=limit: raise ValueError()\n                raw=self.rfile.read(length)\n                if len(raw)!=length: raise ValueError()\n            except (ValueError,TimeoutError): return self.reply(400,{"error":"invalid request"})\n            if self.path == "/v1/enroll":
+            # Drain a bounded request body before an early 401/403/404/429.
+            # Closing with unread data can reset Windows TCP connections,
+            # hiding the valid HTTP response from the client. Never parse
+            # unauthenticated directory data or accept an unbounded body.
+            try:
+                lengths=self.headers.get_all("Content-Length",[])
+                if len(lengths)>1 or self.headers.get("Transfer-Encoding"): raise ValueError()
+                length=int(lengths[0]) if lengths else 0
+                limit=1024 if self.path=="/v1/enroll" else 16384
+                if not 0<=length<=limit: raise ValueError()
+                raw=self.rfile.read(length)
+                if len(raw)!=length: raise ValueError()
+            except (ValueError,TimeoutError): return self.reply(400,{"error":"invalid request"})
+            if self.path == "/v1/enroll":
                 if not allow_enrollment(): return self.reply(429,{"error":"enrollment temporarily busy"})
                 try:
                     data=json.loads(raw)
