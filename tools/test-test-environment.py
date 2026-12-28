@@ -1,4 +1,5 @@
 """Isolated acceptance: actual TLS directory, CLI, native TCP, persistence and revocation."""
+import argparse
 import hashlib
 import ipaddress
 import json
@@ -25,13 +26,19 @@ def expect_http(fn, status):
         raise AssertionError(f"expected {status}")
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--allow-no-direct',action='store_true')
+    parser.add_argument('--cli-archive',type=Path)
+    args=parser.parse_args()
+    cli_prefix=([sys.executable,'-I',str(args.cli_archive.resolve(strict=True))]
+                if args.cli_archive else [sys.executable,'-m','commander.direct_cli'])
     ipv4=None
     for a in addresses():
         if ipaddress.ip_address(a).version!=4: continue
         with socket.socket() as test:
             try: test.bind((a,0)); ipv4=a; break
             except OSError: pass
-    if not ipv4 and "--allow-no-direct" not in sys.argv: raise RuntimeError("No bindable nonloopback interface")
+    if not ipv4 and not args.allow_no_direct: raise RuntimeError("No bindable nonloopback interface")
     with tempfile.TemporaryDirectory() as td:
         root=Path(td)
         ca=root/"cert.pem"; key=root/"key.pem"; db=root/"db"
@@ -45,7 +52,7 @@ def main():
         credentials={"legacy":["club",hashlib.sha256(static_token.encode()).hexdigest()]}
         cfg.write_text(json.dumps({"database":str(db),"credentials":credentials}));cfg.chmod(0o600)
         def cli(*args, data=None):
-            result=subprocess.run([sys.executable,"-m","commander.direct_cli",*args],
+            result=subprocess.run([*cli_prefix,*args],
                                   input=data,text=True,capture_output=True,check=True)
             return result.stdout.strip()
         def start():
