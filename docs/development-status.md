@@ -28,3 +28,17 @@ Distinguish implemented, compiled, tested, deployed and commissioned. Continue i
 - Screenshot shows clipped title; correct system-bar insets for target SDK 35.
 - Credential encryption persistence, authenticated lookup, production enrollment and independent network negotiation remain unverified.
 - MCP remote execution unavailable; manual local ADB used successfully.
+
+## Integrated takeover candidate — 2026-12-27
+- Reconciled the four deployed feature branches with main's latest ICE and persistent enrollment work.
+- 130 Python regression tests passed locally and in CI; CI also passed actual
+  verified TLS three-device enrollment, group isolation, direct endpoint TCP
+  exchange, restart, revocation and signalling without a data relay.
+- Local shell tests run in a sandbox with no bindable external interface; the
+  non-loopback test was therefore executed by CI.
+- Android invitation code enrollment added to both the deployed small host/directory
+  app and Aurora alpha; physical re-installation and saved-token acceptance remain
+  pending. QR display/scanning is not required for one-time code enrollment.
+- The existing Fasthosts HTTPS directory returned 401 for an anonymous list request.
+  Administration via JNS MCP remains unavailable; production not changed.
+- Deployment and rollback checklist: [test environment](test-environment.md).

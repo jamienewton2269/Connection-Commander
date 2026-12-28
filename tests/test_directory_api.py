@@ -26,3 +26,12 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.request("/v1/lookup",{"identity":"a"},token="wrong")[0],401)
     def test_bad_request(self):
         self.assertEqual(self.request("/v1/report",{})[0],400)
+
+    def test_auth_rejection_drains_bounded_body(self):
+        # Windows may reset a connection when the server closes with unread
+        # POST data. Verify actual HTTP rejection survives a nontrivial body.
+        for _ in range(8):
+            status,result=self.request('/v1/lookup',{'identity':'a','padding':'x'*8192},token='wrong')
+            self.assertEqual(status,401)
+            self.assertEqual(result,{'error':'unauthorized'})
+        self.assertEqual(self.request('/unknown',{'padding':'x'*8192})[0],404)

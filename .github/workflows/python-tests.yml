@@ -4,6 +4,7 @@ on:
     paths:
       - 'commander/**'
       - 'tests/**'
+      - 'tools/**'
       - '.github/workflows/python-tests.yml'
   workflow_dispatch:
 permissions:
@@ -17,3 +18,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -v
+      - name: Isolated end-to-end acceptance over actual HTTPS and direct TCP
+        run: PYTHONPATH=. python tools/test-test-environment.py
+      - name: Optional pinned libjuice direct UDP and signalling acceptance
+        run: bash tools/verify-libjuice.sh
