@@ -184,8 +184,13 @@ def worker(args):
     peer = "10.222.0.2" if args.role == "a" else "10.222.0.1"
     config = {"server": args.origin, "identity": args.role, "token": args.role}
     with Agent(args.library, args.bind, PUBLIC, STUN_PORT) as agent:
+        agent.lib.juice_set_log_level(2)
+        def trace_rpc(origin, identity, token, path, body, timeout=3):
+            if body.get("kind") == "candidate":
+                print("Candidate:", body["value"], flush=True)
+            return rpc(origin, identity, token, path, body, timeout=timeout)
         try:
-            path = negotiate(agent, config, args.session, timeout=12, transport=rpc)
+            path = negotiate(agent, config, args.session, timeout=12, transport=trace_rpc)
         except (TimeoutError, RuntimeError) as exc:
             if args.restrictive and ("No direct route" in str(exc)):
                 print("EXPECTED: direct ICE route unavailable", flush=True)
@@ -315,7 +320,8 @@ def lab(args):
             for role, proc in zip(("a", "b"), workers):
                 out, _ = proc.communicate(timeout=40)
                 print(role + ":", out.strip())
-                assert proc.returncode == 0
+            print("STUN observations:", sorted(set(stats)))
+            assert all(proc.returncode == 0 for proc in workers)
             assert {source[0] for source in stats} >= {"203.0.113.21", "203.0.113.22"}
             print("PASS: STUN discovered both outer NAT addresses")
             print("PASS: restrictive NAT refused direct route" if args.restrictive
