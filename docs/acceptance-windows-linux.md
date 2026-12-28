@@ -72,3 +72,24 @@ No production upgrade until both role directions and failure cleanup pass.
 If a restrictive NAT prevents a direct path, fail closed without creating a
 tunnel. No payload relay fallback. Existing application authentication
 remains independent of Connection Commander.
+
+## Recorded acceptance — 2026-12-28
+
+- Source `807d13c`: all 183 regression tests passed on Node C. The shared
+  challenge/denial protocol exchanged actual TCP over kernel WireGuard and
+  direct ICE across three modelled NAT boundaries; the denied port counter
+  incremented and both namespaces verified temporary adapter/table removal.
+- Source `d8fb867`: Windows desktop CI passed (run 52383741199), including
+  header-based WireGuardNT 1.1 ABI checks and official archive/DLL hash and
+  Authenticode verification.
+- Source `19bd41d`: [Windows disposable native adapter acceptance](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52383967689)
+  passed. The actual native adapter, WFP scope and IP Helper /32 route were
+  activated, and adapter removal was confirmed before guard release. The
+  fixture uses public test-vector keys and a dead loopback peer, no
+  application traffic. It does not prove native packet filtering or a
+  Windows-to-Linux cryptographic exchange.
+
+Physical Windows testing remains pending. The existing authenticated SSH
+route to a physical Windows endpoint was unavailable, so no live endpoint
+or Fasthost configuration was changed. Use the explicit two-endpoint lab
+procedure above when a disposable Windows endpoint is available.
