@@ -59,13 +59,16 @@ class TunnelLease:
         self.stack = ExitStack()
         self.bridge = self.path = self.deadline = None
         self.used = False
+        self._backend_cleanup_pending = False
 
     def start(self, config, session, *, timeout=25, transport=None, bind_port=0):
         if self.used:
             raise RuntimeError("Lease is single use")
         self.used = True
         try:
-            self.stack.callback(self.backend.close)
+            # Unlike ExitStack callbacks, a failed backend cleanup must
+            # remain pending so the owner can retry without dropping guards.
+            self._backend_cleanup_pending = True
             public = validate_wireguard_public_key(self.backend.prepare(self.scope))
             options = {} if transport is None else {"transport": transport}
             path = negotiate(self.agent, config, session, timeout=timeout,
@@ -99,7 +102,12 @@ class TunnelLease:
 
     def close(self):
         self.deadline = None
-        self.stack.close()
+        try:
+            self.stack.close()
+        finally:
+            if self._backend_cleanup_pending:
+                self.backend.close()
+                self._backend_cleanup_pending = False
 
     def __enter__(self):
         return self
