@@ -1,0 +1,26 @@
+name: Windows disposable native adapter acceptance
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/test_windows_adapter_live.py'
+      - '.github/workflows/windows-native-lab.yml'
+permissions:
+  contents: read
+jobs:
+  native-lab:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          cmake -S native/windows -B build/native-lab
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build/native-lab --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./tools/prepare_windows_sdk.ps1 -OutputDirectory (Join-Path $PWD "build/sdk-stage") -Architecture amd64
+      - name: Exercise native adapter on disposable runner only
+        run: python -m tools.test_windows_adapter_live --disposable-windows-lab --sdk build/sdk-stage/wireguard.dll --helper build/native-lab/Release/commander_guard.dll
