@@ -41,7 +41,10 @@ REPLY = b"direct-tunnel-confirmed"
 
 
 def run(*cmd, data=None):
-    return sp.run(cmd, input=data, text=True, check=True, capture_output=True).stdout.strip()
+    result = sp.run(cmd, input=data, text=True, capture_output=True)
+    if result.returncode:
+        raise RuntimeError(f"{cmd[0]} failed: {result.stderr.strip()}")
+    return result.stdout.strip()
 
 
 def ns(pid, *cmd, data=None):
@@ -126,9 +129,9 @@ def nat(pid, external, internal, restrictive=False, masquerade=False):
     extra = ""
     gate = ""
     if restrictive:
-        translation = (f'oifname "wan" ip daddr {PUBLIC} udp '
+        translation = (f'oifname "wan" ip daddr {PUBLIC} meta l4proto udp '
                        f'snat to {external}:41001; '
-                       f'oifname "wan" udp snat to {external}:41002; '
+                       f'oifname "wan" meta l4proto udp snat to {external}:41002; '
                        'oifname "wan" masquerade')
     elif not masquerade:
         # Explicit endpoint-independent mapping, address/port-dependent
