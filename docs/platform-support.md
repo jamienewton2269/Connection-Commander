@@ -1,0 +1,63 @@
+# Platform support and acceptance
+
+Connection Commander uses a small HTTPS control plane and endpoint-specific
+client adapters. It must support major desktop, server and mobile operating
+systems using the same directory identity and connection protocol. Native
+remote-control applications retain their own authentication. There is no
+server-side session relay or mandatory permanent VPN.
+
+| Platform | Directory and native viewer | Host role | Temporary direct tunnel |
+| --- | --- | --- | --- |
+| Windows x64/ARM64 | Desktop UI; RDP, SSH, VNC, RU when installed | Report configured services | Windows endpoint adapter and service lifecycle pending |
+| Linux x64/ARM64 | Python agent/desktop UI; SSH, FreeRDP, VNC | Report configured services | Linux packet lab proved WireGuard over the selected ICE socket; production lifecycle pending |
+| macOS Intel/Apple Silicon | Python agent; native launcher profiles; shared SwiftUI directory library | SSH or Screen Sharing/VNC when explicitly enabled | Signed macOS Network Extension or supported local adapter pending |
+| iOS and iPadOS | Shared Swift directory/Keychain/SwiftUI library; native app handoff pending | App-scoped capabilities only; system-wide unattended host is not promised | Signed packet tunnel extension, user consent and physical testing pending |
+| Android | Android directory pilot on physical hardware; viewer handoff pending | App-scoped permitted services; no root requirement | Android VpnService integration and user consent pending |
+| FreeBSD, OpenBSD, NetBSD, DragonFly BSD | Python agent and SSH/FreeRDP/VNC launcher profiles when installed | Report configured services | OS-specific WireGuard/tun integration and service lifecycle pending |
+| ChromeOS | Android or Linux environment where supported | Environment-specific, no assumed system-wide host | Acceptance pending |
+| Other Apple platforms (tvOS, watchOS, visionOS) | Evaluate companion or viewer capabilities if useful | Subject to OS restrictions | No unsupported host claims |
+
+The desktop profiles are tested by command construction on Linux with simulated
+platform identifiers; this is not a native test on each BSD or macOS.
+Terminal launch uses an argv-capable installed terminal (WezTerm, kitty or
+xterm on macOS, and the platform's available terminal on other Unix desktops).
+FreeRDP and VNC viewers must be installed separately where available. Remote
+Utilities automatic launch is currently Windows specific; manual direct
+handoff to other vendor-supported viewers may be possible.
+
+## Apple development
+
+The Swift package under `apple/` includes validated configurable HTTPS
+origins, manual one-time enrollment, origin-bound credentials, Keychain storage,
+and a reusable SwiftUI discovery screen. It builds as a library for macOS 13+
+and iOS/iPadOS 16+. The library does not yet constitute a signed, installable
+application. A signed app target, camera QR support, native viewer handoff,
+local network permissions as required, and physical device testing remain.
+macOS Data Protection Keychain use also requires the appropriate signed app
+configuration. No keychain access is assumed in an unsigned unit test.
+
+The Apple CI workflow builds/tests the package on macOS and compiles for the
+iOS simulator. An iPad uses the same iOS target; a native iPad interaction test
+is still required. For Apple packet tunnels, implement an entitlement-backed
+Network Extension, following Apple's official
+[NEPacketTunnelProvider documentation](https://developer.apple.com/documentation/networkextension/nepackettunnelprovider).
+Only the selected peer/service should be routed. App signing, distribution,
+and user authorization are deployment requirements.
+
+## BSD development
+
+Keep the portable Python directory protocol independent of Linux-specific
+network namespace, nftables and WireGuard configuration commands. Use the
+OS's native tun/wg support and service manager through a dedicated adapter;
+support is determined by installed tooling and OS version. Acceptance requires
+a real VM or machine for each BSD family and checks for reconnect, teardown,
+permissions and native viewer interoperability.
+
+## Release gates
+
+Every supported platform must demonstrate enrollment, credential persistence,
+directory presence/discovery, reachable direct native service, clean failure
+when no direct path exists, and tunnel setup/teardown where supported. Mobile
+background behavior and unattended-host capability must be tested within OS
+restrictions. All runtime addresses are operator-provided; no mandatory public
+server address or provider-specific VPN is embedded.

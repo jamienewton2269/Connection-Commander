@@ -1,0 +1,24 @@
+name: Apple platform build
+on:
+  push:
+    paths:
+      - 'apple/**'
+      - '.github/workflows/apple-build.yml'
+      - 'commander/**'
+      - 'tests/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apple:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests
+      - run: swift test --package-path apple
+      - name: Compile iPhone and iPad simulator library
+        working-directory: apple
+        run: xcodebuild -scheme CommanderApple -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

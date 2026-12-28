@@ -25,6 +25,21 @@ def find_client(names,windows_paths=()):
                     return str(path)
     raise FileNotFoundError("Install the matching local client")
 
+def desktop_unix(platform):
+    return platform.startswith(("linux","darwin","freebsd","openbsd","netbsd","dragonfly"))
+
+def terminal_command(args, platform):
+    """Launch an argv-capable terminal without constructing a shell command."""
+    choices=(("wezterm",("start","--")),("kitty",()),("xterm",("-e",))) if platform=="darwin" else (
+        ("x-terminal-emulator",("-e",)),("xterm",("-e",)),("wezterm",("start","--")),("kitty",()))
+    for terminal,options in choices:
+        try:
+            executable=find_client((terminal,))
+        except FileNotFoundError:
+            continue
+        return [executable,*options,*args]
+    raise FileNotFoundError("Install a supported local terminal (WezTerm, kitty or xterm)")
+
 def native_command(protocol,address,port,username=None,ssh_alias=None):
     ip=ipaddress.ip_address(address)
     if type(port) is not int or not 1<=port<=65535:
@@ -40,16 +55,17 @@ def native_command(protocol,address,port,username=None,ssh_alias=None):
         else:
             args=command(protocol,host,port,username)
         args[0]=find_client(("ssh.exe","ssh") if sys.platform=="win32" else ("ssh",))
-        if sys.platform.startswith("linux"):
-            args=[find_client(("x-terminal-emulator","xterm")),"-e"]+args
+        if desktop_unix(sys.platform):
+            args=terminal_command(args,sys.platform)
         elif sys.platform!="win32":
             raise FileNotFoundError("No supported local SSH terminal configured")
         return args
     if protocol=="rdp":
         if sys.platform=="win32":
             return [find_client(("mstsc.exe",)),f"/v:{endpoint}"]
-        if sys.platform.startswith("linux"):
-            return [find_client(("xfreerdp3","xfreerdp")),f"/v:{endpoint}"]
+        if desktop_unix(sys.platform):
+            names=("sdl-freerdp3","sdl-freerdp","xfreerdp3","xfreerdp") if sys.platform=="darwin" else ("xfreerdp3","xfreerdp","sdl-freerdp3","sdl-freerdp")
+            return [find_client(names),f"/v:{endpoint}"]
         raise FileNotFoundError("No supported RDP viewer configured")
     if protocol=="ru":
         # Vendor documented create+fullcontrol combination; an endpoint-specific

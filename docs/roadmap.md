@@ -1,15 +1,30 @@
 # Development history and release gates
 
-- v0.9: passive RU XML framing parser.
-- v1.0-lab: Python asyncio relay with mTLS, scoped registration, lookup, expiring single-use pairing tickets and opaque forwarding. Handover reports nine framing checks and fifteen socket checks per address family passed. Not stock RU compatible.
-- v2.0: pivot to application-independent WireGuard coordination; proprietary RU negotiation suspended. Headscale selected provisionally. No new broker installed.
+Historical RU protocol and relay laboratory work is retained separately.
+The active project is an application-independent, direct-only directory.
+
+## Verified milestones
+
+- HTTPS directory, secure single-use enrollment and device presence/discovery.
+- Windows and Linux direct application launch profiles; Android pilot installed
+  and tested on physical hardware.
+- Packet-level Linux direct ICE and WireGuard-over-ICE acceptance across single
+  and compatible double NAT, including restrictive NAT failure detection.
+- macOS and BSD native desktop command profiles and shared Apple Swift library
+  are included in the platform development scope; native acceptance is pending.
 
 ## Outstanding work
-1. Confirm public DNS, TLS, Fasthosts access, prerequisites, upstream versions and licensing; preserve existing deployment and rollback.
-2. Deploy self-hosted coordination and DERP, default-deny policy, persistent state, backups and service monitoring.
-3. Enroll approved Windows viewer and host; verify overlay addresses and restricted access.
-4. Test unmodified RU direct-IP connection with ordinary authentication; demonstrate operation without Windows RU Server.
-5. Test IPv6 and IPv4 underlays, NAT/CGNAT, blocked UDP fallback, roaming, reconnect, revocation and reboot. Record actual direct/relay path and resource use.
-6. Build directory UI/API and optional on-demand lifecycle automation; package cross-platform installers and reproducible deployment. Test mobile limitations.
 
-No production-ready claim until end-to-end tests pass.
+1. Implement automatic endpoint tunnel lifecycle on Windows, Linux, Android,
+   macOS, iOS/iPadOS and BSD with narrowly scoped routes and local keys.
+2. Commission hardened STUN-only binding when required; keep the directory
+   signalling-only and never relay remote application payloads.
+3. Verify external IPv4/IPv6, carrier NAT, blocked UDP, roaming, reconnect,
+   revocation, teardown and sustained application traffic on real devices.
+4. Complete native viewer integration for SSH, RDP, VNC and supported vendor
+   applications; verify native authentication remains unchanged.
+5. Build signed installers, Apple app/extension targets, BSD service packaging
+   and cross-platform automated and physical acceptance. See [platform support](platform-support.md).
+6. Publish documented third-party integration APIs and SDKs.
+
+No production-ready platform claim until its applicable end-to-end tests pass.

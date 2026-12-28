@@ -6,13 +6,15 @@ WireGuard traffic. Client software is portable and requires a user-supplied
 compatible HTTPS broker origin. There is no mandatory VPN.
 
 Status: native direct-only directory, endpoint reporting, direct reachability and
-native SSH/RDP or manual Remote Utilities handoff are implemented. Automatic
-public NAT traversal and temporary direct peer WireGuard negotiation remain
+native SSH/RDP/VNC or Remote Utilities handoff are implemented. Direct ICE and
+WireGuard-over-ICE have passed the isolated Linux packet-level double-NAT lab;
+production per-platform tunnel lifecycle and external-network acceptance remain
 outstanding. The legacy RU laboratory and VPN prototypes are retained separately,
 not the active direct-only client architecture.
 
-See [direct-only mandate](docs/direct-only-mandate.md) and
-[commissioning](docs/direct-commissioning.md). No project license selected yet.
+See [direct-only mandate](docs/direct-only-mandate.md),
+[platform support](docs/platform-support.md), [packet lab](docs/acceptance-cgnat-wireguard.md)
+and [commissioning](docs/direct-commissioning.md). No project license selected yet.
 Raw captures, credentials and private infrastructure details are excluded.
 
 ## Local device dashboard
@@ -36,8 +38,9 @@ a device heartbeat does not establish application availability. Clicking a
 technology always rechecks the current record and direct TCP reachability.
 
 Windows uses Remote Desktop Connection, OpenSSH, Remote Utilities Viewer and a
-compatible VNC viewer (TigerVNC, TightVNC or UltraVNC). Linux supports FreeRDP,
-OpenSSH in a local terminal and VNC; missing local clients are reported. Native
+compatible VNC viewer (TigerVNC, TightVNC or UltraVNC). Linux, macOS and BSD have native launch profiles for FreeRDP,
+OpenSSH in an argv-capable local terminal and VNC; actual client availability
+varies by OS and installation. Missing local clients are reported. Native
 clients retain their own authentication and transport security policies. RU
 uses the [vendor's documented create/full-control launch options](https://www.remoteutilities.com/support/docs/viewer-parameters/)
 with an endpoint-specific address book name; no passwords are supplied.
@@ -74,3 +77,10 @@ The lightweight Java directory/host client is also available under
 `android/src`. See [enrollment administration](docs/enrollment.md).
 Android native viewer interoperability and off-site direct paths require
 physical acceptance; a directory entry does not prove reachability.
+
+## Apple platform library
+
+The `apple/` Swift package shares the HTTPS directory, enrollment, Keychain
+and SwiftUI discovery screen across macOS, iPhone and iPad. Build and test it
+on macOS with `swift test --package-path apple`. A signed app target, physical
+acceptance and Network Extension integration remain release gates.
