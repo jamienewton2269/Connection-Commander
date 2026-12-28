@@ -9,7 +9,7 @@ server-side session relay or mandatory permanent VPN.
 | Platform | Directory and native viewer | Host role | Temporary direct tunnel |
 | --- | --- | --- | --- |
 | Windows x64/ARM64 | Desktop UI; RDP, SSH, VNC, RU when installed | Report configured services | Windows endpoint adapter and service lifecycle pending |
-| Linux x64/ARM64 | Python agent/desktop UI; SSH, FreeRDP, VNC | Report configured services | Linux packet lab proved WireGuard over the selected ICE socket; production lifecycle pending |
+| Linux x64/ARM64 | Python agent/desktop UI; SSH, FreeRDP, VNC | Report configured services | Reusable scoped Linux tunnel backend and lease; isolated packet acceptance; crash recovery pending |
 | macOS Intel/Apple Silicon | Python agent; native launcher profiles; shared SwiftUI directory library | SSH or Screen Sharing/VNC when explicitly enabled | Signed macOS Network Extension or supported local adapter pending |
 | iOS and iPadOS | Shared Swift directory/Keychain/SwiftUI library; native app handoff pending | App-scoped capabilities only; system-wide unattended host is not promised | Signed packet tunnel extension, user consent and physical testing pending |
 | Android | Android directory pilot on physical hardware; viewer handoff pending | App-scoped permitted services; no root requirement | Android VpnService integration and user consent pending |
@@ -40,6 +40,18 @@ The native ICE CI matrix targets Linux, Windows, and macOS on Apple Silicon
 and Intel. BSD builds use the same command on a native BSD host; successful
 BSD compilation and real platform tunnel lifecycle remain acceptance gates.
 Native Apple mobile integration requires a separate app/extension build.
+
+## Temporary tunnel lifecycle
+
+The shared TunnelScope/TunnelLease contract in commander/tunnel.py limits a
+session to two private endpoint IPs, one TCP or UDP service, a bounded
+lifetime, and an explicit viewer or host role. There is no default route or
+relay fallback. The Linux backend creates an ephemeral WireGuard interface,
+route to the peer only, and its own scoped nftables table. It removes those
+objects on normal close, negotiation failure, expiry or pump failure; an
+abrupt process death still needs supervised cleanup. It requires a local
+administrator and currently supports IPv4 tunnel addresses only. Apple and BSD
+backends must enforce the equivalent policy before being enabled.
 
 ## Apple development
 

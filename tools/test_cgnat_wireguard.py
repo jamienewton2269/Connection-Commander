@@ -27,8 +27,8 @@ from urllib.request import Request, urlopen
 
 from commander.directory_api import handler
 from commander.ice_agent import Agent
-from commander.ice_session import negotiate
-from commander.ice_wireguard import WireGuardIceBridge
+from commander.tunnel import TunnelScope, TunnelLease
+from commander.tunnel_linux import LinuxTunnel
 
 IP = "/usr/sbin/ip"
 NFT = "/usr/sbin/nft"
@@ -204,13 +204,9 @@ def worker(args):
     own = "10.222.0.1" if args.role == "a" else "10.222.0.2"
     peer = "10.222.0.2" if args.role == "a" else "10.222.0.1"
     config = {"server": args.origin, "identity": args.role, "token": args.role}
-    with tempfile.TemporaryDirectory() as keydir, Agent(args.library, args.bind, PUBLIC, STUN_PORT, local_port=ICE_PORT) as agent:
-        private=run("wg", "genkey")
-        keyfile=Path(keydir) / "private"
-        keyfile.touch(mode=0o600)
-        keyfile.write_text(private+"\n")
-        public=run("wg", "pubkey", data=private+"\n")
-        del private
+    scope = TunnelScope(own, peer, 49000, "viewer" if args.role == "a" else "host")
+    backend = LinuxTunnel(WG_PORT)
+    with Agent(args.library, args.bind, PUBLIC, STUN_PORT, local_port=ICE_PORT) as agent, TunnelLease(backend, agent, scope) as lease:
         agent.lib.juice_set_log_level(2)
         def trace_rpc(origin, identity, token, path, body, timeout=3):
             if body.get("kind") == "candidate":
@@ -221,9 +217,10 @@ def worker(args):
                     if m["kind"] == "candidate": print("Remote candidate:", m["value"], flush=True)
             return reply
         try:
-            path = negotiate(agent, config, args.session, timeout=12, transport=trace_rpc, wireguard_public_key=public)
+            path = lease.start(config, args.session, timeout=12, transport=trace_rpc, bind_port=SHIM_PORT)
         except (TimeoutError, RuntimeError) as exc:
             if args.restrictive and ("No direct route" in str(exc)):
+                assert not backend.created and not backend.filtered
                 print("EXPECTED: direct ICE route unavailable", flush=True)
                 return
             raise
@@ -234,40 +231,36 @@ def worker(args):
         print("ICE direct pair:", path["remote"]["address"],
               path["remote"]["kind"], flush=True)
 
-        # WireGuard remains end-to-end. The local shim carries its opaque
-        # UDP datagrams over the very same selected ICE agent/socket.
-        with WireGuardIceBridge(agent, WG_PORT, bind_port=SHIM_PORT) as bridge:
-            run(IP, "link", "add", "wg-lab", "type", "wireguard")
-            run("wg", "set", "wg-lab", "listen-port", str(WG_PORT),
-                "private-key", str(keyfile), "peer", path["peer_wireguard_key"],
-                "allowed-ips", peer + "/32", "endpoint",
-                "127.0.0.1:" + str(SHIM_PORT), "persistent-keepalive", "1")
-            run(IP, "addr", "add", own + "/30", "dev", "wg-lab")
-            run(IP, "link", "set", "wg-lab", "mtu", "1100", "up")
-            result = queue.Queue()
-            t = threading.Thread(target=tcp_test, args=(args.role, result), daemon=True)
-            t.start()
-            deadline = time.monotonic() + 15
-            succeeded = None
-            while time.monotonic() < deadline:
-                bridge.pump(.02)
-                if succeeded is None:
-                    try:
-                        error = result.get_nowait()
-                    except queue.Empty:
-                        continue
-                    if error is not None:
-                        raise error
-                    succeeded = time.monotonic()
-                # Keep pumping until the other end has received TCP ACKs.
-                if succeeded is not None and time.monotonic() - succeeded > 1:
-                    break
-            assert succeeded is not None, "TCP test timed out"
-            assert bridge.transmitted and bridge.received
-            handshakes = run("wg", "show", "wg-lab", "latest-handshakes")
-            assert int(handshakes.split()[-1]) > 0
-            print("PASS: native WireGuard handshake and TCP exchange through selected ICE socket",
-                  flush=True)
+        # The reusable backend now owns the scoped route and firewall.
+        result = queue.Queue()
+        t = threading.Thread(target=tcp_test, args=(args.role, result), daemon=True)
+        t.start()
+        deadline = time.monotonic() + 15
+        succeeded = None
+        while time.monotonic() < deadline:
+            lease.pump(.02)
+            if succeeded is None:
+                try:
+                    error = result.get_nowait()
+                except queue.Empty:
+                    continue
+                if error is not None:
+                    raise error
+                succeeded = time.monotonic()
+            # Keep pumping until the other end has received TCP ACKs.
+            if succeeded is not None and time.monotonic() - succeeded > 1:
+                break
+        assert succeeded is not None, "TCP test timed out"
+        assert lease.bridge.transmitted and lease.bridge.received
+        handshakes = run("wg", "show", backend.name, "latest-handshakes")
+        assert int(handshakes.split()[-1]) > 0
+        print("PASS: native WireGuard handshake and TCP exchange through selected ICE socket",
+              flush=True)
+
+    # Verify teardown while the test namespace still exists.
+    assert backend.name not in [x["ifname"] for x in json.loads(run(IP, "-j", "link", "show"))]
+    assert backend.name not in run(NFT, "list", "tables")
+    print("PASS: tunnel interface, route and firewall table removed", flush=True)
 
 
 def lab(args):
