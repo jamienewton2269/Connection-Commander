@@ -59,13 +59,16 @@ The Windows native scope guard under native/windows uses a dynamic,
 transactional Windows Filtering Platform session with block-only rules for
 a dedicated adapter. The corresponding Python binding validates the scope
 and handles the guard lifetime. It is an experimental component: compile
-and invalid-adapter checks do not test native packet filtering. A future
-WireGuardNT owner must create an initially down adapter, install the guard
+and invalid-adapter checks do not test native packet filtering. The WindowsTunnel lifecycle orchestrator now implements the tested ordering
+through a driver contract; a concrete WireGuardNT driver remains pending. It must create an initially down adapter, install the guard
 before enabling the adapter, remove its routes and interface before releasing
 the guard, and prove that approved traffic works and unrelated traffic is
 blocked (including during crash recovery). No existing firewall policy is
 disabled and no system-wide VPN is configured. Do not enable this guard
-on a pre-existing network interface or deploy it before packet acceptance.
+on a pre-existing network interface or deploy it before packet acceptance. Unit tests simulate the driver and guard and verify
+rollback, route-conflict refusal, and retaining the guard if adapter removal
+fails. This does not establish crash-atomic cleanup across Windows driver and
+WFP process lifetimes.
 
 ## Apple development
 

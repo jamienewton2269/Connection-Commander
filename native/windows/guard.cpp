@@ -5,7 +5,7 @@
 #include <windows.h>
 #include <initguid.h>
 #include <fwpmu.h>
-#include <netioapi.h>
+#include <iphlpapi.h>
 #include <rpc.h>
 #include <initializer_list>
 
