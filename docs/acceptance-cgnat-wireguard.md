@@ -73,3 +73,14 @@ test topology; it is not a public-service deployment configuration.
 - Verify true external mobile/carrier NAT cases, path changes, sustained
   traffic, loss, MTU, security and native viewer launch.
 - Retain the direct-only failure behavior for incompatible NAT pairs.
+
+## Reusable endpoint lifecycle update
+
+The newer lab exercises the shared TunnelLease and native LinuxTunnel
+backend rather than configuring WireGuard directly in the worker. Each
+endpoint uses a private /32, a route to only its peer /32, and an ephemeral
+nftables table that permits the selected service in the proper direction.
+It also tests a connection to a second, non-authorized listening TCP port
+and verifies the viewer's output drop counter. The worker checks that its
+interface and firewall table have been removed before namespace cleanup.
+No production infrastructure is used by this test.

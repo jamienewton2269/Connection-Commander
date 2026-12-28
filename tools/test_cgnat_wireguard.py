@@ -170,7 +170,9 @@ table ip lab {{
 def tcp_test(role, result):
     try:
         if role == "b":
-            with socket.socket() as listener:
+            with socket.socket() as listener, socket.socket() as denied:
+                denied.bind(("10.222.0.2", 49001))
+                denied.listen(1)
                 listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 listener.bind(("10.222.0.2", 49000))
                 listener.listen(1)
@@ -181,6 +183,7 @@ def tcp_test(role, result):
                     assert peer[0] == "10.222.0.1"
                     assert conn.makefile("rb").read(len(DEMO)) == DEMO
                     conn.sendall(REPLY)
+                time.sleep(.8)  # Keep the unapproved listener alive for the negative check.
         else:
             deadline = time.monotonic() + 10
             while True:
@@ -195,6 +198,11 @@ def tcp_test(role, result):
                 conn.settimeout(5)
                 conn.sendall(DEMO)
                 assert conn.makefile("rb").read(len(REPLY)) == REPLY
+            try:
+                with socket.create_connection(("10.222.0.2", 49001), timeout=.4):
+                    raise AssertionError("Unapproved service was reachable")
+            except TimeoutError:
+                pass
         result.put(None)
     except Exception as exc:
         result.put(exc)
@@ -256,6 +264,13 @@ def worker(args):
         assert int(handshakes.split()[-1]) > 0
         print("PASS: native WireGuard handshake and TCP exchange through selected ICE socket",
               flush=True)
+        if args.role == "a":
+            rules = json.loads(run(NFT, "-j", "list", "table", "inet", backend.name))
+            drops = [expr["counter"]["packets"] for item in rules["nftables"]
+                     for expr in item.get("rule", {}).get("expr", [])
+                     if item.get("rule", {}).get("chain") == "output" and "counter" in expr]
+            assert sum(drops) > 0, "Expected output filter to block unapproved service"
+            print("PASS: unapproved service blocked by scoped firewall", flush=True)
 
     # Verify teardown while the test namespace still exists.
     assert backend.name not in [x["ifname"] for x in json.loads(run(IP, "-j", "link", "show"))]
