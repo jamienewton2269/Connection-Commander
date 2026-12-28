@@ -21,5 +21,21 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - name: Isolated end-to-end acceptance over actual HTTPS and direct TCP
         run: PYTHONPATH=. python tools/test-test-environment.py
+      - name: Build reproducible portable direct CLI
+        run: |
+          python tools/build_portable.py dist/ConnectionCommander.pyz
+          python tools/build_portable.py dist/second.pyz
+          cmp dist/ConnectionCommander.pyz dist/second.pyz
+          rm dist/second.pyz
+          (cd dist && sha256sum ConnectionCommander.pyz > SHA256SUMS)
+      - name: Accept packaged CLI over actual HTTPS and direct TCP
+        run: PYTHONPATH=. python tools/test-test-environment.py --cli-archive dist/ConnectionCommander.pyz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConnectionCommander-Portable
+          path: |
+            dist/ConnectionCommander.pyz
+            dist/SHA256SUMS
+          if-no-files-found: error
       - name: Optional pinned libjuice direct UDP and signalling acceptance
         run: bash tools/verify-libjuice.sh

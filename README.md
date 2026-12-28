@@ -17,6 +17,31 @@ See [direct-only mandate](docs/direct-only-mandate.md),
 and [commissioning](docs/direct-commissioning.md). No project license selected yet.
 Raw captures, credentials and private infrastructure details are excluded.
 
+## Portable direct CLI (Linux and other Python hosts)
+
+The Python regression workflow builds a single standard-library-only
+`ConnectionCommander.pyz` archive and its `SHA256SUMS` file. It includes the
+direct directory, enrolled host agent, and native viewer launcher/dashboard,
+not experimental tunnel drivers or historical VPN controllers. The CI
+acceptance runs the actual packaged CLI under isolated Python against a
+disposable HTTPS directory, exercising enrollment, group isolation, reporting,
+direct reachability and revocation. Python 3.12 is tested; other Python/OS
+versions still require platform acceptance. The desktop dashboard requires
+the optional native Tkinter package and compatible local viewers.
+
+Build on a checked-out repository:
+
+```sh
+python3 tools/build_portable.py dist/ConnectionCommander.pyz
+python3 dist/ConnectionCommander.pyz --help
+python3 dist/ConnectionCommander.pyz list --config /path/to/private/agent.json
+```
+
+Download the matching build artifact from GitHub Actions and check its hash
+before use. No root privileges, installation scripts, embedded credentials,
+preconfigured broker, or changes to existing services are required just to
+run the package. Server deployment and enrollment remain explicit operations.
+
 ## Local device dashboard
 
 Use your own enrolled endpoint configuration, not the server configuration:
