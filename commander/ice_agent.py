@@ -15,7 +15,8 @@ class Config(C.Structure):
               ("state",State),("candidate",Candidate),("done",Done),("recv",Recv),("user",C.c_void_p)]
 
 class Agent:
-    def __init__(self,library,bind=None,stun_host=None,stun_port=3478):
+    def __init__(self,library,bind=None,stun_host=None,stun_port=3478,local_port=0):
+        if type(local_port)!=int or not 0<=local_port<=65535: raise ValueError("Invalid local UDP port")
         if stun_host is not None and (not isinstance(stun_host,str) or not stun_host or len(stun_host)>253 or any(c.isspace() for c in stun_host) or '\x00' in stun_host):
             raise ValueError('Invalid STUN host')
         if type(stun_port)!=int or not 1<=stun_port<=65535: raise ValueError('Invalid STUN port')
@@ -34,7 +35,7 @@ class Agent:
                         Candidate(lambda a,v,u:self._event("candidate",v.decode("ascii"))),
                         Done(lambda a,u:self._event("done",None)),
                         Recv(lambda a,v,n,u:self._event("data",C.string_at(v,n))))
-        self.config=Config(0,stun_host.encode('ascii') if stun_host else None,stun_port if stun_host else 0,None,0,bind.encode() if bind else None,0,0,*self.callbacks,None)
+        self.config=Config(0,stun_host.encode('ascii') if stun_host else None,stun_port if stun_host else 0,None,0,bind.encode() if bind else None,local_port,local_port,*self.callbacks,None)
         self.handle=self.lib.juice_create(C.byref(self.config))
         if not self.handle: raise RuntimeError("ICE creation failed")
     def _event(self,k,v):
