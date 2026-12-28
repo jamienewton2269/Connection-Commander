@@ -1,7 +1,6 @@
 """Experimental Windows endpoint lifecycle contract.
 
-A concrete WireGuardNT driver must implement the driver methods documented
-below. This module deliberately does not fall back to an unfiltered service,
+The experimental concrete driver is in wireguard_nt.py. This module deliberately does not fall back to an unfiltered service,
 a global VPN, PowerShell firewall exceptions or automatic elevation.
 """
 import secrets
@@ -10,7 +9,7 @@ from commander.tunnel import TunnelScope
 
 
 class WindowsTunnel:
-    """A scoped TunnelLease backend, awaiting a native WireGuardNT driver.
+    """A scoped TunnelLease backend using a dedicated native driver.
 
     Driver contract (one dedicated adapter per instance):
       prepare_key() -> local public key; private key retained locally
@@ -74,3 +73,12 @@ class WindowsTunnel:
             self.driver.close()
             self.guard.close()
             self.closed = True
+
+
+def native_windows_tunnel(listen_port, wireguard_dll, wireguard_sha256, wg_exe, helper_dll):
+    """Explicit experimental factory; no automatic deployment or fallback."""
+    from commander.wireguard_nt import WireGuardNT
+    from commander.windows_guard import WindowsGuard
+    driver = WireGuardNT(wireguard_dll, wireguard_sha256, wg_exe, helper_dll)
+    guard = WindowsGuard(helper_dll)
+    return WindowsTunnel(listen_port, driver, guard)

@@ -8,7 +8,7 @@ server-side session relay or mandatory permanent VPN.
 
 | Platform | Directory and native viewer | Host role | Temporary direct tunnel |
 | --- | --- | --- | --- |
-| Windows x64/ARM64 | Desktop UI; RDP, SSH, VNC, RU when installed | Report configured services | Native WFP scope guard source and compile test; WireGuardNT adapter integration pending |
+| Windows x64/ARM64 | Desktop UI; RDP, SSH, VNC, RU when installed | Report configured services | Experimental WireGuardNT 0.10.1 driver and native scope guard; packet acceptance pending |
 | Linux x64/ARM64 | Python agent/desktop UI; SSH, FreeRDP, VNC | Report configured services | Reusable scoped Linux tunnel backend and lease; isolated packet acceptance; crash recovery pending |
 | macOS Intel/Apple Silicon | Python agent; native launcher profiles; shared SwiftUI directory library | SSH or Screen Sharing/VNC when explicitly enabled | Signed macOS Network Extension or supported local adapter pending |
 | iOS and iPadOS | Shared Swift directory/Keychain/SwiftUI library; native app handoff pending | App-scoped capabilities only; system-wide unattended host is not promised | Signed packet tunnel extension, user consent and physical testing pending |
@@ -60,7 +60,7 @@ transactional Windows Filtering Platform session with block-only rules for
 a dedicated adapter. The corresponding Python binding validates the scope
 and handles the guard lifetime. It is an experimental component: compile
 and invalid-adapter checks do not test native packet filtering. The WindowsTunnel lifecycle orchestrator now implements the tested ordering
-through a driver contract; a concrete WireGuardNT driver remains pending. It must create an initially down adapter, install the guard
+through a driver contract; an experimental concrete WireGuardNT 0.10.1 driver is now available. It must create an initially down adapter, install the guard
 before enabling the adapter, remove its routes and interface before releasing
 the guard, and prove that approved traffic works and unrelated traffic is
 blocked (including during crash recovery). No existing firewall policy is
@@ -106,3 +106,17 @@ when no direct path exists, and tunnel setup/teardown where supported. Mobile
 background behavior and unattended-host capability must be tested within OS
 restrictions. All runtime addresses are operator-provided; no mandatory public
 server address or provider-specific VPN is embedded.
+
+
+The explicit experimental factory `commander.tunnel_windows.native_windows_tunnel`
+takes trusted absolute paths to the official architecture-matched WireGuardNT
+0.10.1 DLL (with an independently verified SHA256), the installed WireGuard
+key utility, and the compiled Commander native helper. The driver generates a
+key locally, creates a new down adapter, configures one peer and a loopback
+endpoint, and uses IP Helper active-only /32 addressing and routing.
+It checks route conflicts and confirms adapter removal before dropping the
+WFP guard. No driver package is automatically downloaded or installed.
+Mocked lifecycle and ABI layout tests plus native invalid-argument smoke
+tests are not real WireGuardNT packet acceptance. The official binary is
+not bundled, and the implementation must not be enabled on production
+endpoints until successful native Windows-to-Linux testing in a dedicated lab.
