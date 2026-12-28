@@ -4,6 +4,10 @@ Requires git, CMake, a C compiler and Python. No root or network configuration.
 The only external download is the explicitly pinned upstream libjuice source.
 """
 import argparse
+import hashlib
+import json
+import platform
+import shutil
 import os
 from pathlib import Path
 import subprocess
@@ -47,7 +51,31 @@ def check_library(library):
             cwd=ROOT, env=env)
 
 
-def build(directory):
+def stage_library(library, source, destination):
+    """Stage only an already-tested native build and its pinned upstream source."""
+    destination = destination.resolve()
+    destination.mkdir(parents=True, exist_ok=False)
+    binary = destination / library.name
+    shutil.copyfile(library, binary)
+    shutil.copyfile(source / "LICENSE", destination / "LICENSE")
+    source_archive = destination / "libjuice-source.tar.gz"
+    run(["git", "-C", str(source), "archive", "--format=tar.gz",
+         "--output=" + str(source_archive), PIN])
+    manifest = {
+        "upstream": "https://github.com/paullouisageneau/libjuice",
+        "revision": PIN, "tag": TAG, "endpoint_only": True,
+        "system": platform.system(), "machine": platform.machine(),
+        "library": binary.name, "acceptance": "direct UDP, signalling and bridge",
+        "experimental": True,
+    }
+    (destination / "BUILD.json").write_text(json.dumps(manifest, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    checksums = []
+    for path in sorted(destination.iterdir()):
+        checksums.append(hashlib.sha256(path.read_bytes()).hexdigest() + "  " + path.name)
+    (destination / "SHA256SUMS").write_text("\n".join(checksums) + "\n", encoding="ascii")
+
+
+def build(directory, destination=None):
     source, output, install = (directory / p for p in ("source", "build", "install"))
     run(["git", "clone", "--quiet", "--depth", "1", "--branch", TAG,
          "https://github.com/paullouisageneau/libjuice.git", str(source)])
@@ -66,15 +94,20 @@ def build(directory):
     if len(libraries) != 1 or not libraries[0].is_file():
         raise RuntimeError("Expected exactly one installed native library")
     check_library(libraries[0].resolve())
+    if destination is not None:
+        stage_library(libraries[0], source, destination)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--library", type=Path,
                         help="Test an existing trusted build instead of downloading/building")
+    parser.add_argument("--output-dir", type=Path, help="Stage a fresh verified native test artifact")
     args = parser.parse_args()
+    if args.library and args.output_dir:
+        parser.error("--output-dir requires building the pinned upstream source")
     if args.library:
         check_library(args.library.resolve(strict=True))
     else:
         with tempfile.TemporaryDirectory(prefix="commander-native-ice-") as d:
-            build(Path(d))
+            build(Path(d), args.output_dir)

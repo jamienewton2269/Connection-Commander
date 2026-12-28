@@ -1,6 +1,10 @@
 import unittest
+import hashlib
+import json
+from pathlib import Path
+import tempfile
 from unittest.mock import patch, MagicMock
-from tools.verify_native_ice import find_bind_address
+from tools.verify_native_ice import find_bind_address, stage_library, PIN
 
 
 class NativeIceToolsTests(unittest.TestCase):
@@ -21,3 +25,31 @@ class NativeIceToolsTests(unittest.TestCase):
         factory.return_value.__enter__.return_value.bind.side_effect = OSError("not local")
         with self.assertRaises(RuntimeError):
             find_bind_address()
+
+    @patch("tools.verify_native_ice.run")
+    def test_stage_artifact_includes_source_and_hashes(self, run):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            library = root / "juice.dll"
+            library.write_bytes(b"fixture")
+            source = root / "source"
+            source.mkdir()
+            (source / "LICENSE").write_text("fixture license", encoding="utf-8")
+            out = root / "out"
+            def archive(args, **kwargs):
+                self.assertEqual(args[-1], PIN)
+                target = next(a.split("=", 1)[1] for a in args if a.startswith("--output="))
+                Path(target).write_bytes(b"source fixture")
+            run.side_effect = archive
+            stage_library(library, source, out)
+            manifest = json.loads((out / "BUILD.json").read_text())
+            self.assertEqual(manifest["revision"], PIN)
+            self.assertTrue(manifest["endpoint_only"])
+            expected = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                        for p in out.iterdir() if p.name != "SHA256SUMS"}
+            checks = {name: digest for digest, name in
+                      (line.split("  ", 1) for line in (out / "SHA256SUMS").read_text().splitlines())}
+            self.assertEqual(expected, checks)
+            self.assertEqual(set(checks), {"juice.dll", "LICENSE", "BUILD.json", "libjuice-source.tar.gz"})
+            with self.assertRaises(FileExistsError):
+                stage_library(library, source, out)

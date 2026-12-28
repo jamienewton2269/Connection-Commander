@@ -12,6 +12,10 @@ Actual Windows packet filtering and driver routing are still acceptance gates.
   or relay. A separately approved STUN-only service is optional; if none is
   configured only direct host candidates can be tested.
 - A trusted local pinned libjuice shared library appropriate to each platform.
+  The portable native ICE workflow now publishes the tested endpoint-only
+  library, its source archive/license, build manifest and SHA256SUMS per OS.
+  Use artifacts only from a successful matching architecture and revision;
+  verify the manifest/checksums, and keep them in the disposable test workspace.
 - Windows: existing authorized administrator context, official architecture-
   matched WireGuardNT 1.1 DLL, independently verified SHA256, trusted wg.exe
   key utility, and the experimental native helper from the Windows CI artifact.

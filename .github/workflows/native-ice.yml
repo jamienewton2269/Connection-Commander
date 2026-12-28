@@ -22,4 +22,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m tools.verify_native_ice
+      - run: python -m tools.verify_native_ice --output-dir dist/native-ice
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConnectionCommander-Native-ICE-${{ matrix.os }}
+          path: dist/native-ice/
+          if-no-files-found: error
