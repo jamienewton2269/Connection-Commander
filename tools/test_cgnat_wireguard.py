@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Isolated real-packet ICE + WireGuard double-NAT lab.
 
-Run only under unshare -Urn; all links, firewall rules and test traffic
+Run with COMMANDER_LAB_PARENT_NETNS="$(readlink /proc/self/ns/net)"
+PYTHONPATH=. unshare -Urn python3 tools/test_cgnat_wireguard.py LIBRARY.
+All links, firewall rules and test traffic
 exist inside disposable namespaces. Requires Linux iproute2, nftables,
 WireGuard and the project's pinned libjuice library.
 """
@@ -251,7 +253,10 @@ def worker(args):
 def lab(args):
     # Fail closed before any commands if not in an isolated net namespace.
     assert os.getuid() == 0, "Run with unshare -Urn"
-    assert os.readlink("/proc/self/ns/net") != os.readlink("/proc/1/ns/net")
+    parent_ns = os.environ.get("COMMANDER_LAB_PARENT_NETNS", "")
+    assert parent_ns.startswith("net:[") and parent_ns.endswith("]")
+    assert os.readlink("/proc/self/ns/net") != parent_ns
+    assert int(Path("/proc/self/uid_map").read_text().split()[1]) != 0, "Use a non-root user namespace"
     assert [x["ifname"] for x in json.loads(run(IP, "-j", "link", "show"))] == ["lo"]
     run(IP, "link", "set", "lo", "up")
     with contextlib.ExitStack() as stack, tempfile.TemporaryDirectory() as temp:
