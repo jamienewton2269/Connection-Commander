@@ -289,6 +289,11 @@ def lab(args):
             file.write_text(private + "\n")
             keys[role] = (str(file), run("wg", "pubkey", data=private + "\n"))
 
+        trace = None
+        trace_file = None
+        if args.trace:
+            trace_file = open(Path(temp) / "udp.trace", "w+")
+            trace = sp.Popen(["/usr/bin/tcpdump", "-l", "-ni", "brlab", "-c", "80", "udp"], stdout=trace_file, stderr=sp.DEVNULL)
         stop = threading.Event()
         stats = []
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -320,6 +325,13 @@ def lab(args):
             for role, proc in zip(("a", "b"), workers):
                 out, _ = proc.communicate(timeout=40)
                 print(role + ":", out.strip())
+            if trace is not None:
+                trace.terminate()
+                trace.wait(timeout=3)
+                trace_file.seek(0)
+                print("UDP headers:", trace_file.read())
+                trace_file.close()
+                trace = None
             print("STUN observations:", sorted(set(stats)))
             assert all(proc.returncode == 0 for proc in workers)
             assert {source[0] for source in stats} >= {"203.0.113.21", "203.0.113.22"}
@@ -327,6 +339,10 @@ def lab(args):
             print("PASS: restrictive NAT refused direct route" if args.restrictive
                   else "PASS: real TCP over WireGuard over direct ICE across single and double NAT")
         finally:
+            if trace is not None:
+                trace.terminate()
+                trace.wait(timeout=3)
+                trace_file.close()
             stop.set()
             server.shutdown()
             server.server_close()
@@ -339,6 +355,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("library")
     p.add_argument("--restrictive", action="store_true")
+    p.add_argument("--trace", action="store_true", help="Print UDP headers inside lab only")
     p.add_argument("--worker", action="store_true")
     for name in ("role", "bind", "remote-public", "origin", "session", "private-key", "peer-key"):
         p.add_argument("--" + name)
