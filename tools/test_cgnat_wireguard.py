@@ -188,7 +188,11 @@ def worker(args):
         def trace_rpc(origin, identity, token, path, body, timeout=3):
             if body.get("kind") == "candidate":
                 print("Candidate:", body["value"], flush=True)
-            return rpc(origin, identity, token, path, body, timeout=timeout)
+            reply = rpc(origin, identity, token, path, body, timeout=timeout)
+            if path.endswith("/poll"):
+                for m in reply.get("messages", []):
+                    if m["kind"] == "candidate": print("Remote candidate:", m["value"], flush=True)
+            return reply
         try:
             path = negotiate(agent, config, args.session, timeout=12, transport=trace_rpc)
         except (TimeoutError, RuntimeError) as exc:
@@ -293,7 +297,7 @@ def lab(args):
         trace_file = None
         if args.trace:
             trace_file = open(Path(temp) / "udp.trace", "w+")
-            trace = sp.Popen(["/usr/bin/tcpdump", "-l", "-ni", "brlab", "-c", "80", "udp"], stdout=trace_file, stderr=sp.DEVNULL)
+            trace = sp.Popen(["/usr/bin/tcpdump", "-Z", "root", "-l", "-ni", "any", "-c", "100", "udp"], stdout=trace_file, stderr=trace_file)
         stop = threading.Event()
         stats = []
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
