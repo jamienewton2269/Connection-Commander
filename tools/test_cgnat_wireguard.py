@@ -15,7 +15,6 @@ import json
 import os
 from pathlib import Path
 import queue
-import select
 import socket
 import struct
 import subprocess as sp
@@ -29,6 +28,7 @@ from urllib.request import Request, urlopen
 from commander.directory_api import handler
 from commander.ice_agent import Agent
 from commander.ice_session import negotiate
+from commander.ice_wireguard import WireGuardIceBridge
 
 IP = "/usr/sbin/ip"
 NFT = "/usr/sbin/nft"
@@ -230,10 +230,7 @@ def worker(args):
 
         # WireGuard remains end-to-end. The local shim carries its opaque
         # UDP datagrams over the very same selected ICE agent/socket.
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as shim:
-            shim.bind(("127.0.0.1", SHIM_PORT))
-            shim.connect(("127.0.0.1", WG_PORT))
-            shim.setblocking(False)
+        with WireGuardIceBridge(agent, WG_PORT, bind_port=SHIM_PORT) as bridge:
             run(IP, "link", "add", "wg-lab", "type", "wireguard")
             run("wg", "set", "wg-lab", "listen-port", str(WG_PORT),
                 "private-key", args.private_key, "peer", args.peer_key,
@@ -246,21 +243,8 @@ def worker(args):
             t.start()
             deadline = time.monotonic() + 15
             succeeded = None
-            transmitted = received = 0
             while time.monotonic() < deadline:
-                if select.select([shim], [], [], .02)[0]:
-                    wire = shim.recv(2048)
-                    assert len(wire) <= 1200, "WireGuard datagram exceeds ICE limit"
-                    agent.send(wire)
-                    transmitted += 1
-                while True:
-                    try:
-                        kind, value = agent.events.get_nowait()
-                    except queue.Empty:
-                        break
-                    if kind == "data":
-                        shim.send(value)
-                        received += 1
+                bridge.pump(.02)
                 if succeeded is None:
                     try:
                         error = result.get_nowait()
@@ -273,7 +257,7 @@ def worker(args):
                 if succeeded is not None and time.monotonic() - succeeded > 1:
                     break
             assert succeeded is not None, "TCP test timed out"
-            assert transmitted and received
+            assert bridge.transmitted and bridge.received
             handshakes = run("wg", "show", "wg-lab", "latest-handshakes")
             assert int(handshakes.split()[-1]) > 0
             print("PASS: native WireGuard handshake and TCP exchange through selected ICE socket",
