@@ -8,7 +8,7 @@ server-side session relay or mandatory permanent VPN.
 
 | Platform | Directory and native viewer | Host role | Temporary direct tunnel |
 | --- | --- | --- | --- |
-| Windows x64/ARM64 | Desktop UI; RDP, SSH, VNC, RU when installed | Report configured services | Windows endpoint adapter and service lifecycle pending |
+| Windows x64/ARM64 | Desktop UI; RDP, SSH, VNC, RU when installed | Report configured services | Native WFP scope guard source and compile test; WireGuardNT adapter integration pending |
 | Linux x64/ARM64 | Python agent/desktop UI; SSH, FreeRDP, VNC | Report configured services | Reusable scoped Linux tunnel backend and lease; isolated packet acceptance; crash recovery pending |
 | macOS Intel/Apple Silicon | Python agent; native launcher profiles; shared SwiftUI directory library | SSH or Screen Sharing/VNC when explicitly enabled | Signed macOS Network Extension or supported local adapter pending |
 | iOS and iPadOS | Shared Swift directory/Keychain/SwiftUI library; native app handoff pending | App-scoped capabilities only; system-wide unattended host is not promised | Signed packet tunnel extension, user consent and physical testing pending |
@@ -52,6 +52,20 @@ objects on normal close, negotiation failure, expiry or pump failure; an
 abrupt process death still needs supervised cleanup. It requires a local
 administrator and currently supports IPv4 tunnel addresses only. Apple and BSD
 backends must enforce the equivalent policy before being enabled.
+
+## Windows development
+
+The Windows native scope guard under native/windows uses a dynamic,
+transactional Windows Filtering Platform session with block-only rules for
+a dedicated adapter. The corresponding Python binding validates the scope
+and handles the guard lifetime. It is an experimental component: compile
+and invalid-adapter checks do not test native packet filtering. A future
+WireGuardNT owner must create an initially down adapter, install the guard
+before enabling the adapter, remove its routes and interface before releasing
+the guard, and prove that approved traffic works and unrelated traffic is
+blocked (including during crash recovery). No existing firewall policy is
+disabled and no system-wide VPN is configured. Do not enable this guard
+on a pre-existing network interface or deploy it before packet acceptance.
 
 ## Apple development
 
