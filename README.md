@@ -64,3 +64,13 @@ are not sent to Fasthosts. Proxy use is disabled for alias launches, host-key
 verification is strict, and the optional global username entry is ignored for a
 saved device-specific profile. “Started client” means the process launched,
 not that authentication or the remote desktop succeeded.
+
+## Android pilot and enrollment
+
+Android 0.2.0 supports QR or manual invitations and encrypted credential
+storage. The separate pilot APK preserves previous installations. Build with
+`gradle -p android :app:assemblePilot`; use stable release signing for updates.
+The lightweight Java directory/host client is also available under
+`android/src`. See [enrollment administration](docs/enrollment.md).
+Android native viewer interoperability and off-site direct paths require
+physical acceptance; a directory entry does not prove reachability.

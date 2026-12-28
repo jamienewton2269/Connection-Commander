@@ -9,7 +9,7 @@ final class Directory {
  static JSONObject redeem(String origin,String code)throws Exception{
   if(!code.matches("[A-Za-z0-9_-]{43}"))throw new IllegalArgumentException("Invalid invitation");
   JSONObject result=post(Config.origin(origin),"/v1/enroll",new JSONObject().put("invitation",code),null);
-  if(!result.getString("identity").matches("[A-Za-z0-9_-]{1,128}")||!result.getString("token").matches("[A-Za-z0-9_-]{43}"))throw new IOException("Invalid enrollment response");
+  if(!result.getString("identity").matches("[A-Za-z0-9._-]{1,128}")||!result.getString("token").matches("[A-Za-z0-9_-]{43}"))throw new IOException("Invalid enrollment response");
   return result;
  }
  private static JSONObject post(String origin,String path,JSONObject data,Config c)throws Exception{
@@ -28,7 +28,7 @@ final class Directory {
   for(int i=0;i<256;i++){JSONObject result=request(c,"/v1/list",new JSONObject().put("after",after));JSONArray entries=result.getJSONArray("devices");
    if(entries.length()>16)throw new IOException("Invalid page");
    for(int j=0;j<entries.length();j++){JSONObject d=entries.getJSONObject(j);String id=d.getString("identity"),name=d.getString("name");double seen=d.getDouble("last_seen");
-    if(!id.matches("[A-Za-z0-9_-]{1,128}")||id.compareTo(after)<=0||name.length()<1||name.length()>128||!(d.get("online") instanceof Boolean)||!Double.isFinite(seen)||seen<0||seen>253402300799d)throw new IOException("Invalid host");
+    if(!id.matches("[A-Za-z0-9._-]{1,128}")||id.compareTo(after)<=0||name.length()<1||name.length()>128||!(d.get("online") instanceof Boolean)||!Double.isFinite(seen)||seen<0||seen>253402300799d)throw new IOException("Invalid host");
     d.put("services",services(d.getJSONObject("services")));all.add(d);after=id;}
    if(result.has("next")&&result.isNull("next"))return all;
    if(entries.length()==0||!after.equals(result.getString("next")))throw new IOException("Invalid cursor");

@@ -15,7 +15,7 @@ from commander.profiles import validate
 
 
 def identifier(value):
-    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", value):
         raise ValueError("invalid device ID or group")
     return value
 

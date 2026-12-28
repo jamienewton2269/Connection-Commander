@@ -53,7 +53,7 @@ final class Config {
  static Config saveEnrolled(Context c,String o,String name,JSONObject services,JSONObject result)throws Exception{
   o=origin(o);name=name.trim();if(name.isEmpty()||name.length()>80||name.matches(".*[\\p{Cntrl}].*"))throw new IllegalArgumentException("Enter device name");
   String id=result.getString("identity"),token=result.getString("token");
-  if(!id.matches("[A-Za-z0-9_-]{1,128}")||!token.matches("[A-Za-z0-9_-]{43}"))throw new SecurityException("Invalid enrollment");
+  if(!id.matches("[A-Za-z0-9._-]{1,128}")||!token.matches("[A-Za-z0-9_-]{43}"))throw new SecurityException("Invalid enrollment");
   return persist(c,o,id,name,token,services);
  }
  private static Config persist(Context c,String o,String id,String name,String token,JSONObject services)throws Exception{

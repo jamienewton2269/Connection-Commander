@@ -18,7 +18,7 @@ def load_aliases(config_path):
     if not isinstance(data,dict) or len(data)>256:
         raise ValueError("Invalid SSH alias map")
     for ident,alias in data.items():
-        if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",ident):
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}",ident):
             raise ValueError("Invalid device identity")
         validate_alias(alias)
     return data

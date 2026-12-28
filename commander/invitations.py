@@ -21,7 +21,7 @@ class Enrollment:
 
     def issue(self, owner, identity, reserved=()):
         for value in (owner, identity):
-            if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
+            if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", value):
                 raise ValueError("invalid identity")
         if identity in reserved:
             raise ValueError("identity already registered")

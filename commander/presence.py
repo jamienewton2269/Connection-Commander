@@ -14,7 +14,7 @@ def fetch_devices(server, identity, token):
             raise ValueError("Invalid directory page")
         for item in page:
             device=item["identity"]
-            if not isinstance(device,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",device) or device<=after:
+            if not isinstance(device,str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}",device) or device<=after:
                 raise ValueError("Invalid directory ordering")
             if not isinstance(item["name"],str) or not 1<=len(item["name"])<=128:
                 raise ValueError("Invalid name")

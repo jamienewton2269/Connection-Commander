@@ -11,7 +11,7 @@ def open_directory(path):
 
 def report(db,owner,identity,name,addresses,services,now=None):
     import json
-    if not owner or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",identity) or not isinstance(name,str) or not 1<=len(name)<=128:
+    if not owner or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}",identity) or not isinstance(name,str) or not 1<=len(name)<=128:
         raise ValueError("Invalid identity")
     if len(addresses)>32 or len(services)>16: raise ValueError("Too many entries")
     ips=[]
@@ -41,7 +41,7 @@ def lookup(db,owner,identity,now=None,ttl=90):
 def list_devices(db, owner, after="", now=None, ttl=90):
     """Return one bounded page of group-local presence, without endpoint IPs."""
     import json
-    if not isinstance(after, str) or (after and not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", after)):
+    if not isinstance(after, str) or (after and not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", after)):
         raise ValueError("Invalid cursor")
     now = time.time() if now is None else now
     rows = db.execute(

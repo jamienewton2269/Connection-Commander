@@ -73,6 +73,6 @@ def redeem_invitation(server, invitation, timeout=8):
         data=json.loads(raw)
     if not isinstance(data,dict) or set(data)!={"identity","token"} or any(
         not isinstance(data[k],str) for k in data
-    ) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",data["identity"]) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",data["token"]):
+    ) or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}",data["identity"]) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",data["token"]):
         raise ValueError("Invalid enrollment response")
     return data

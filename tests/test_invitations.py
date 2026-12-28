@@ -67,4 +67,4 @@ class EnrollmentTests(unittest.TestCase):
             self.store.redeem(invite,{"legacy":None})
         self.assertIsNone(self.store.credential("legacy"))
         with self.assertRaises(ValueError):
-            self.store.issue("org","dot.name")
+            self.store.issue("org","bad/name")
