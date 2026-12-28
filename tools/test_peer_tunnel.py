@@ -1,7 +1,8 @@
 """Explicit two-endpoint Linux/Windows acceptance using an existing directory.
 
 Run only on approved disposable endpoints with non-conflicting addresses.
-No remote desktop credentials, driver installation, elevation or relay.
+No remote desktop credentials, automatic elevation or relay. WireGuardNT
+may provision its kernel driver on adapter creation: use a disposable host.
 """
 import argparse
 import json
@@ -81,7 +82,7 @@ def main():
         from commander.tunnel_windows import native_windows_tunnel
         values = (args.wireguard_dll, args.wireguard_sha256, args.wg_exe, args.helper_dll)
         if not all(values):
-            p.error("Windows needs the trusted WireGuardNT 0.10.1 DLL, its SHA256, wg.exe and helper DLL")
+            p.error("Windows needs the trusted WireGuardNT 1.1 DLL, its SHA256, wg.exe and helper DLL")
         backend = native_windows_tunnel(args.wireguard_port, *values)
     elif sys.platform.startswith("linux"):
         from commander.tunnel_linux import LinuxTunnel

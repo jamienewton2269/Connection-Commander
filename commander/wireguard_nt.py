@@ -1,8 +1,8 @@
-"""Experimental concrete WireGuardNT 0.10.1 endpoint driver.
+"""Experimental concrete WireGuardNT 1.1 endpoint driver.
 
 Only externally supplied, trusted absolute DLL/executable paths are used.
 No install, elevation or persistent VPN configuration. ABI is pinned to
-the documented 0.10.1 layout (64-bit Windows). Never use with another
+the documented 1.1 layout (64-bit Windows). Never use with another
 WireGuardNT version without checking the ABI and repeating acceptance.
 """
 import base64
@@ -13,15 +13,22 @@ import re
 import struct
 import subprocess
 import sys
+import sysconfig
 import time
 from pathlib import Path
 
 from commander.ice_policy import validate_wireguard_public_key
 from commander.tunnel import TunnelScope
 
-# WireGuardNT 0.10.1: interface 80 bytes, peer 136 bytes, allowed IP 24 bytes.
+# WireGuardNT 1.1: interface 80 bytes, peer 136 bytes, allowed IP 24 bytes.
 # SOCKADDR_INET union is 28 bytes, all three structures aligned to 8 bytes.
 INTERFACE, PEER, ALLOWED = 80, 136, 24
+# Official 1.1 SDK archive retrieved via verified HTTPS; CI checks its header
+# separately against the pinned source revision. Only native process architecture.
+SDK_HASHES = {
+    "win-amd64": "b1b85e072c45d81358be29d94c599dc76652f912be8c0f0a41e2d5d89a6461d3",
+    "win-arm64": "75bcdc025d6c00e8315af5d62b869d760ca6a253fc82d70f146e789f059a3e0c",
+}
 
 
 def config_buffer(private, peer_key, scope, endpoint, listen_port, mtu=1100):
@@ -86,9 +93,12 @@ class WireGuardNT:
         if loader is None:
             if sys.platform != "win32" or ctypes.sizeof(ctypes.c_void_p) != 8:
                 raise RuntimeError("64-bit Windows WireGuardNT required")
+            expected = SDK_HASHES.get(sysconfig.get_platform())
+            if not expected or not isinstance(wireguard_sha256, str) or wireguard_sha256.lower() != expected:
+                raise ValueError("Official WireGuardNT 1.1 DLL digest for this process architecture required")
             loader = lambda p: ctypes.WinDLL(p, use_last_error=True)
         if not isinstance(wireguard_sha256, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", wireguard_sha256):
-            raise ValueError("A trusted pinned WireGuardNT 0.10.1 DLL digest is required")
+            raise ValueError("A trusted pinned WireGuardNT 1.1 DLL digest is required")
         self.wg_exe = trusted_path(wg_exe)
         self.key_runner, self.sleep = key_runner, sleeper
         dll = loader(str(trusted_path(wireguard_dll, wireguard_sha256)))

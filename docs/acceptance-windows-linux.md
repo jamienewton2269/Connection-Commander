@@ -13,12 +13,25 @@ Actual Windows packet filtering and driver routing are still acceptance gates.
   configured only direct host candidates can be tested.
 - A trusted local pinned libjuice shared library appropriate to each platform.
 - Windows: existing authorized administrator context, official architecture-
-  matched WireGuardNT 0.10.1 DLL, independently verified SHA256, trusted wg.exe
+  matched WireGuardNT 1.1 DLL, independently verified SHA256, trusted wg.exe
   key utility, and the experimental native helper from the Windows CI artifact.
-  The test never downloads, installs or elevates a driver.
+  The test never downloads or elevates a driver. Creating a WireGuardNT adapter can provision its kernel driver, so only run on an approved disposable machine.
 - Linux: local network administration capability, iproute2, nftables and wg.
 - Agree on two unused private IPv4 addresses that do not overlap local routes
   on either machine. The example addresses are not production defaults.
+
+## Prepare the Windows SDK
+
+The official release is [WireGuardNT 1.1](https://download.wireguard.com/wireguard-nt/).
+Use `tools/prepare_windows_sdk.ps1` to stage only the official architecture-
+matched DLL, without installing or loading it. The observed official archive
+and DLL hashes are pinned, and the staging script requires a valid Windows
+Authenticode signature. The archive hashes are observations of the official
+HTTPS download, not an independently published vendor checksum.
+
+```powershell
+powershell -NoProfile -File .\tools\prepare_windows_sdk.ps1 -OutputDirectory C:\lab\wireguard-sdk -Architecture amd64
+```
 
 ## Run
 

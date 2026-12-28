@@ -8,6 +8,7 @@ on:
       - 'native/windows/**'
       - 'tools/test_windows_guard.py'
       - 'tools/test_windows_network.py'
+      - 'tools/prepare_windows_sdk.ps1'
       - '.github/workflows/windows.yml'
 permissions:
   contents: read
@@ -22,10 +23,10 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - name: Build endpoint WFP scope guard
         run: |
-          git -c core.autocrlf=false clone --quiet --depth 1 --branch 0.10.1 https://github.com/WireGuard/wireguard-nt.git build/wireguard-nt
+          git -c core.autocrlf=false clone --quiet --depth 1 --branch 1.1 https://github.com/WireGuard/wireguard-nt.git build/wireguard-nt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ((git -C build/wireguard-nt rev-parse HEAD) -ne "9d0b23298005de03a293c38582c90fba62a638f0") { throw "WireGuardNT source revision mismatch" }
-          if ((Get-FileHash build/wireguard-nt/api/wireguard.h -Algorithm SHA256).Hash.ToLowerInvariant() -ne "1277be0c98c84e41b11a67a658f4fe41554ec93b13bf6fe75f8481acd1fe3f09") { throw "WireGuardNT header digest mismatch" }
+          if ((git -C build/wireguard-nt rev-parse HEAD) -ne "fef7bc4377a4f49ffa7c30841b48808fda578cad") { throw "WireGuardNT source revision mismatch" }
+          if ((Get-FileHash build/wireguard-nt/api/wireguard.h -Algorithm SHA256).Hash.ToLowerInvariant() -ne "0f98fe6be028222f914cfb5d838ba4377abc9944748c64c30d74c81bb839c653") { throw "WireGuardNT header digest mismatch" }
           cmake -S native/windows -B build/windows-guard "-DWIREGUARDNT_HEADER_DIR=$PWD/build/wireguard-nt/api"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build/windows-guard --config Release
@@ -35,6 +36,9 @@ jobs:
           python tools/test_windows_guard.py build/windows-guard/Release/commander_guard.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/test_windows_network.py build/windows-guard/Release/commander_guard.dll
+      - name: Verify and stage official WireGuardNT SDK without loading it
+        run: |
+          & ./tools/prepare_windows_sdk.ps1 -OutputDirectory (Join-Path $PWD "build/sdk-stage") -Architecture amd64
       - run: python -m pip install pyinstaller==6.12.0
       - run: python -m PyInstaller --clean --noconfirm --onefile --console --name ConnectionCommander --paths . commander/direct_cli.py
       - run: .\dist\ConnectionCommander.exe --help

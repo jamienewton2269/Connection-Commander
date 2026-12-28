@@ -16,6 +16,8 @@ static_assert(sizeof(WIREGUARD_ALLOWED_IP) == 24);
 static_assert(offsetof(WIREGUARD_ALLOWED_IP, Address) == 0);
 static_assert(offsetof(WIREGUARD_ALLOWED_IP, AddressFamily) == 16);
 static_assert(offsetof(WIREGUARD_ALLOWED_IP, Cidr) == 18);
+static_assert(offsetof(WIREGUARD_ALLOWED_IP, Flags) == 20);
+static_assert(static_cast<unsigned>(WIREGUARD_ALLOWED_IP_REMOVE) == 1);
 static_assert((static_cast<unsigned>(WIREGUARD_INTERFACE_HAS_PRIVATE_KEY) | static_cast<unsigned>(WIREGUARD_INTERFACE_HAS_LISTEN_PORT) |
                static_cast<unsigned>(WIREGUARD_INTERFACE_REPLACE_PEERS)) == 0x0e);
 static_assert((static_cast<unsigned>(WIREGUARD_PEER_HAS_PUBLIC_KEY) | static_cast<unsigned>(WIREGUARD_PEER_HAS_PERSISTENT_KEEPALIVE) |

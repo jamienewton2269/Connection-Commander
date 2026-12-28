@@ -27,6 +27,7 @@ class WireGuardNTTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<I", data, 208)[0], 1)
         self.assertEqual(data[216:220], bytes([10,222,0,2]))
         self.assertEqual(struct.unpack_from("<HB", data, 232), (2, 32))
+        self.assertEqual(struct.unpack_from("<I", data, 236)[0], 0)  # 1.1 allowed-IP flags: add, not remove
         with self.assertRaises(ValueError):
             config_buffer(bytes([1])*32, KEYS[1], SCOPE, ("192.168.1.1", 51821), 51820)
 
