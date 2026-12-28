@@ -21,6 +21,7 @@ printf 'PASS: both agents exchanged data over direct host candidates\n'
 # Verify the same native library through both Python endpoint adapters and
 # authenticated directory signalling, not just libjuice's standalone C test.
 cd "$repo"
-bind=$(python -c 'from commander.agent import addresses; import ipaddress; print(next(a for a in addresses() if ipaddress.ip_address(a).version==4))')
+bind=$(python -c 'from tools.verify_native_ice import find_bind_address; print(find_bind_address())')
 PYTHONPATH=. timeout 30 python tools/test_ice_agent.py "$d/juice/libjuice.so" "$bind"
 PYTHONPATH=. timeout 40 python tools/test_ice_session.py "$d/juice/libjuice.so" "$bind"
+PYTHONPATH=. timeout 45 python tools/test_ice_bridge.py "$d/juice/libjuice.so" --bind "$bind"

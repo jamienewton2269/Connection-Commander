@@ -15,7 +15,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 
-from commander.agent import addresses
+from tools.verify_native_ice import find_bind_address
 from commander.directory_api import server
 from commander.ice_agent import Agent
 from commander.ice_session import negotiate
@@ -101,7 +101,5 @@ if __name__ == "__main__":
     parser.add_argument("library")
     parser.add_argument("--bind")
     args = parser.parse_args()
-    bind = args.bind or next((a for a in addresses() if ":" not in a), None)
-    if not bind:
-        raise RuntimeError("A non-loopback IPv4 interface is required for this test")
+    bind = args.bind or find_bind_address()
     run(args.library, bind)

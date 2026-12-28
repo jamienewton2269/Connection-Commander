@@ -7,6 +7,7 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+import socket
 import sys
 import tempfile
 
@@ -19,11 +20,23 @@ def run(args, **kwargs):
     return subprocess.run(args, check=True, timeout=180, **kwargs)
 
 
+def find_bind_address():
+    """Reject stale hostname records and prefer a real route source."""
+    from commander.agent import addresses, route_addresses
+    for address in dict.fromkeys(route_addresses() + addresses()):
+        if ":" in address or address.startswith("127."):
+            continue
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as test:
+                test.bind((address, 0))
+                return address
+        except OSError:
+            continue
+    raise RuntimeError("No bindable non-loopback IPv4 interface")
+
+
 def check_library(library):
-    from commander.agent import addresses
-    bind = next((a for a in addresses() if ":" not in a), None)
-    if not bind:
-        raise RuntimeError("No non-loopback IPv4 interface")
+    bind = find_bind_address()
     env = dict(os.environ, PYTHONPATH=str(ROOT))
     for script, flags in (
         ("test_ice_agent.py", [bind]),
