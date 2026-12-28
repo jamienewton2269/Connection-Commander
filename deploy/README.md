@@ -1,26 +1,50 @@
-# Deployment preparation
+# Deploy the direct-only Connection Commander directory
 
-Status: templates only; not a tested installation. Select and pin a supported Headscale release and compatible clients before deployment. Use the configuration example from that exact release, not a guessed cross-version configuration.
+The active architecture is the Python directory and signalling API. Follow
+[Direct-only commissioning](../docs/direct-commissioning.md) for configuration,
+enrollment and native application tests. This is a single loopback HTTP service
+behind an existing valid HTTPS reverse proxy, not a VPN or relay.
 
-## Read-only preflight
+**Never install Headscale, DERP, TURN, a payload relay, or a permanent VPN on
+the directory server for this project.** `policy.hujson` is retained only as
+historical material for the abandoned VPN prototype. It is not an active
+configuration file. Transport, when available, is direct between authenticated
+endpoints; incompatible NAT should fail cleanly.
 
-Run `sh deploy/preflight.sh commander.jnsystems.xyz` on the intended Debian VM. Review existing listeners, capacity, DNS and HTTPS. Preserve existing applications and back up configuration before making changes.
+## Read-only verification of an existing installation
 
-## Deployment gates
+Supply your own broker hostname and HTTPS origin. The JNS-hosted server is an
+optional deployment, not a required dependency.
 
-1. Confirm authorized Fasthosts access, origin IPv4/IPv6, existing reverse proxy and firewall.
-2. Create DNS-only A and, if verified, AAAA records in Cloudflare. Obtain a trusted certificate for commander.jnsystems.xyz.
-3. Install the pinned Headscale release using its upstream verified package. Configure persistent database and keys, public HTTPS URL, loopback listener behind the existing reverse proxy, and embedded DERP/STUN if supported by that release. Do not replace the existing reverse proxy. Confirm upgrade/rollback instructions.
-4. Review deploy/policy.hujson against the selected release's policy schema and actual enrolled identities. Start deny-by-default; permit only the designated viewer to the RU host on TCP 5650. Do not enroll any device before policy validation. Do not expose TCP 5650 on the public interface.
-5. Enroll approved clients using short-lived single-use enrollment keys, delivered privately. Never commit keys or database files. Use native client installers and the custom login-server option supported by the pinned client version.
-6. Confirm direct versus relayed path, normal RU authentication, and denial from unauthorized nodes. Preserve Windows RU Server until acceptance is complete.
+```sh
+sh deploy/preflight.sh broker.example.org
+sh deploy/check-broker.sh https://broker.example.org
+```
 
-## References
+The second command confirms normal TLS certificate verification and the active
+`/v1/list` route refusing an unauthenticated request. It does not use a token,
+check or deploy a relay, or establish an application connection. An old endpoint
+returning 404, a proxy returning an unrelated 401, or an invalid certificate
+must not be marked healthy by this check.
 
-- https://headscale.net/
-- https://github.com/juanfont/headscale
-- https://tailscale.com/kb/
+## Commissioning gates
 
-## Rollback
+1. Review the existing server, listener, reverse proxy and DNS. Preserve other
+   services; do not install a duplicate test service on an existing broker.
+2. Keep the SQLite store and server config private, back up before changing them,
+   and bind the directory only to loopback. Use a trusted HTTPS certificate.
+3. Provision explicitly approved devices within separate owner/group boundaries.
+   Use single-use enrollment invitations where supported, or the legacy digest
+   enrollment procedure. Do not share device tokens, raw keys or configs.
+4. Verify authenticated directory presence, stale/offline state, wrong-group
+   rejection, direct native viewer launch and actual remote service login.
+5. For optional temporary direct tunnels, require real packet acceptance,
+   narrow route/service restrictions and verified cleanup; leave experimental
+   platform adapters disabled until those conditions are met.
+6. Retain current working infrastructure until a candidate has passed the
+   acceptance gates. Rollback must restore only the changed, identified
+   directory service and its private configuration; never delete unrelated
+   services or modify production network policy.
 
-Keep prior service configuration and backups. Stop only the newly installed service and remove only its dedicated proxy route and firewall rules. Revoke test enrollments. Do not remove existing VEYRA or RU services.
+See [platform support and acceptance](../docs/platform-support.md) for the
+current platform-specific limitations.

@@ -5,6 +5,7 @@ on:
       - 'commander/**'
       - 'tests/**'
       - 'tools/**'
+      - 'deploy/**'
       - '.github/workflows/python-tests.yml'
   workflow_dispatch:
 permissions:
