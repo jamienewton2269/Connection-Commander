@@ -1,4 +1,6 @@
 """Strict direct-only policy for numeric UDP ICE candidates."""
+import base64
+import binascii
 import ipaddress
 import re
 
@@ -22,3 +24,14 @@ def parse_candidate(value):
 
 def selected_pair(local,remote):
     return {"local":parse_candidate(local),"remote":parse_candidate(remote),"mode":"direct_udp"}
+
+def validate_wireguard_public_key(value):
+    if not isinstance(value, str) or len(value) != 44:
+        raise ValueError("Invalid WireGuard public key")
+    try:
+        decoded = base64.b64decode(value, validate=True)
+    except (ValueError, binascii.Error):
+        raise ValueError("Invalid WireGuard public key") from None
+    if len(decoded) != 32 or not any(decoded) or base64.b64encode(decoded).decode("ascii") != value:
+        raise ValueError("Invalid WireGuard public key")
+    return value

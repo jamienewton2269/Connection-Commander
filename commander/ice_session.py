@@ -2,8 +2,9 @@
 import queue
 import time
 from commander.agent import request
+from commander.ice_policy import validate_wireguard_public_key
 
-def negotiate(agent, config, session, timeout=25, transport=request):
+def negotiate(agent, config, session, timeout=25, transport=request, wireguard_public_key=None):
     def call(action, **data):
         return transport(config["server"],config["identity"],config["token"],
                          "/v1/ice/"+action,data,timeout=3)
@@ -11,6 +12,9 @@ def negotiate(agent, config, session, timeout=25, transport=request):
         if call("publish",session=session,kind=kind,value=value).get("ok") is not True:
             raise RuntimeError("Signalling rejected")
     deadline=time.monotonic()+timeout
+    peer_key=None
+    if wireguard_public_key is not None:
+        publish("wireguard_key",validate_wireguard_public_key(wireguard_public_key))
     publish("description",agent.description())
     agent.gather()
     offset=0
@@ -30,10 +34,18 @@ def negotiate(agent, config, session, timeout=25, transport=request):
             if kind=="description": agent.remote_description(value)
             elif kind=="candidate": agent.candidate(value)
             elif kind=="done": agent.done(); remote_done=True
+            elif kind=="wireguard_key" and wireguard_public_key is not None:
+                candidate=validate_wireguard_public_key(value)
+                if candidate==wireguard_public_key or (peer_key is not None and peer_key!=candidate):
+                    raise ValueError("Invalid peer WireGuard public key")
+                peer_key=candidate
             else: raise ValueError("Unsupported signalling")
             offset+=1
         state=agent.lib.juice_get_state(agent.handle)
         if state==5: raise RuntimeError("No direct route")
-        if local_done and remote_done and state==4: return agent.path()
+        if local_done and remote_done and state==4 and (wireguard_public_key is None or peer_key is not None):
+            path=agent.path()
+            if peer_key is not None: path["peer_wireguard_key"]=peer_key
+            return path
         time.sleep(.1)
     raise TimeoutError("No direct route before deadline")

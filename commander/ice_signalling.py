@@ -2,7 +2,7 @@
 import secrets
 import threading
 import time
-from commander.ice_policy import parse_candidate
+from commander.ice_policy import parse_candidate, validate_wireguard_public_key
 
 class Signalling:
     def __init__(self, clock=time.monotonic):
@@ -44,11 +44,18 @@ class Signalling:
             lines=value.splitlines()
             if any(not line.startswith(("a=ice-ufrag:","a=ice-pwd:","a=ice-options:")) for line in lines):
                 raise ValueError("Unsupported description")
+        elif kind=="wireguard_key":
+            validate_wireguard_public_key(value)
         elif kind!="done" or value is not None:
             raise ValueError("Unsupported signalling message")
         with self.lock:
             s=self._get(owner,device,key)
             messages=s["messages"][device]
+            if kind=="wireguard_key":
+                previous=next((m["value"] for m in messages if m["kind"]=="wireguard_key"),None)
+                if previous is not None:
+                    if previous!=value: raise ValueError("WireGuard public key already set")
+                    return
             if len(messages)>=40: raise RuntimeError("Message capacity")
             messages.append({"kind":kind,"value":value})
 

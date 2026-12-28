@@ -204,7 +204,13 @@ def worker(args):
     own = "10.222.0.1" if args.role == "a" else "10.222.0.2"
     peer = "10.222.0.2" if args.role == "a" else "10.222.0.1"
     config = {"server": args.origin, "identity": args.role, "token": args.role}
-    with Agent(args.library, args.bind, PUBLIC, STUN_PORT, local_port=ICE_PORT) as agent:
+    with tempfile.TemporaryDirectory() as keydir, Agent(args.library, args.bind, PUBLIC, STUN_PORT, local_port=ICE_PORT) as agent:
+        private=run("wg", "genkey")
+        keyfile=Path(keydir) / "private"
+        keyfile.touch(mode=0o600)
+        keyfile.write_text(private+"\n")
+        public=run("wg", "pubkey", data=private+"\n")
+        del private
         agent.lib.juice_set_log_level(2)
         def trace_rpc(origin, identity, token, path, body, timeout=3):
             if body.get("kind") == "candidate":
@@ -215,7 +221,7 @@ def worker(args):
                     if m["kind"] == "candidate": print("Remote candidate:", m["value"], flush=True)
             return reply
         try:
-            path = negotiate(agent, config, args.session, timeout=12, transport=trace_rpc)
+            path = negotiate(agent, config, args.session, timeout=12, transport=trace_rpc, wireguard_public_key=public)
         except (TimeoutError, RuntimeError) as exc:
             if args.restrictive and ("No direct route" in str(exc)):
                 print("EXPECTED: direct ICE route unavailable", flush=True)
@@ -233,7 +239,7 @@ def worker(args):
         with WireGuardIceBridge(agent, WG_PORT, bind_port=SHIM_PORT) as bridge:
             run(IP, "link", "add", "wg-lab", "type", "wireguard")
             run("wg", "set", "wg-lab", "listen-port", str(WG_PORT),
-                "private-key", args.private_key, "peer", args.peer_key,
+                "private-key", str(keyfile), "peer", path["peer_wireguard_key"],
                 "allowed-ips", peer + "/32", "endpoint",
                 "127.0.0.1:" + str(SHIM_PORT), "persistent-keepalive", "1")
             run(IP, "addr", "add", own + "/30", "dev", "wg-lab")
@@ -290,14 +296,6 @@ def lab(args):
         nat(nb, "100.64.0.2", "192.168.2.2", masquerade=args.restrictive or args.masquerade)
         nat(cg, "203.0.113.22", "100.64.0.2", args.restrictive, args.masquerade)
 
-        keys = {}
-        for role in ("a", "b"):
-            private = run("wg", "genkey")
-            file = Path(temp) / role
-            file.touch(mode=0o600)
-            file.write_text(private + "\n")
-            keys[role] = (str(file), run("wg", "pubkey", data=private + "\n"))
-
         trace = None
         trace_file = None
         if args.trace:
@@ -325,7 +323,7 @@ def lab(args):
                 cmd = ["nsenter", "-t", str(pid), "-n", sys.executable, __file__,
                        args.library, "--worker", "--role", role, "--bind", local,
                        "--remote-public", remote, "--origin", origin, "--session", session,
-                       "--private-key", keys[role][0], "--peer-key", keys[other][1]]
+                       ]
                 if args.restrictive:
                     cmd.append("--restrictive")
                 proc = sp.Popen(cmd, stdout=sp.PIPE, stderr=sp.STDOUT, text=True)
@@ -367,7 +365,7 @@ def main():
     p.add_argument("--trace", action="store_true", help="Print UDP headers inside lab only")
     p.add_argument("--masquerade", action="store_true", help="Use ordinary kernel masquerade without an explicit mapping profile")
     p.add_argument("--worker", action="store_true")
-    for name in ("role", "bind", "remote-public", "origin", "session", "private-key", "peer-key"):
+    for name in ("role", "bind", "remote-public", "origin", "session"):
         p.add_argument("--" + name)
     args = p.parse_args()
     args.library = str(Path(args.library).resolve())
