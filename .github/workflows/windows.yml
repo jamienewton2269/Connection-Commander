@@ -22,9 +22,15 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - name: Build endpoint WFP scope guard
         run: |
-          cmake -S native/windows -B build/windows-guard
+          git -c core.autocrlf=false clone --quiet --depth 1 --branch 0.10.1 https://github.com/WireGuard/wireguard-nt.git build/wireguard-nt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C build/wireguard-nt rev-parse HEAD) -ne "9d0b23298005de03a293c38582c90fba62a638f0") { throw "WireGuardNT source revision mismatch" }
+          if ((Get-FileHash build/wireguard-nt/api/wireguard.h -Algorithm SHA256).Hash.ToLowerInvariant() -ne "1277be0c98c84e41b11a67a658f4fe41554ec93b13bf6fe75f8481acd1fe3f09") { throw "WireGuardNT header digest mismatch" }
+          cmake -S native/windows -B build/windows-guard "-DWIREGUARDNT_HEADER_DIR=$PWD/build/wireguard-nt/api"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build/windows-guard --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & build/windows-guard/Release/wireguard_abi_check.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/test_windows_guard.py build/windows-guard/Release/commander_guard.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

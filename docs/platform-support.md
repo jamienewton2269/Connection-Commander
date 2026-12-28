@@ -116,7 +116,9 @@ key locally, creates a new down adapter, configures one peer and a loopback
 endpoint, and uses IP Helper active-only /32 addressing and routing.
 It checks route conflicts and confirms adapter removal before dropping the
 WFP guard. No driver package is automatically downloaded or installed.
-Mocked lifecycle and ABI layout tests plus native invalid-argument smoke
+The Windows CI additionally compiles a static ABI check against upstream
+WireGuardNT 0.10.1 source revision 9d0b23298005de03a293c38582c90fba62a638f0
+and verifies the header SHA256. Mocked lifecycle and ABI layout tests plus native invalid-argument smoke
 tests are not real WireGuardNT packet acceptance. The official binary is
 not bundled, and the implementation must not be enabled on production
 endpoints until successful native Windows-to-Linux testing in a dedicated lab.
