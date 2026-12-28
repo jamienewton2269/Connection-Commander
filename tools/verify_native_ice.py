@@ -1,0 +1,67 @@
+"""Build the pinned endpoint-only native ICE library and run portable acceptance.
+
+Requires git, CMake, a C compiler and Python. No root or network configuration.
+The only external download is the explicitly pinned upstream libjuice source.
+"""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+PIN = "9924b454794e00237192c799b7d07d9c7b00af2e"
+TAG = "v1.7.6"
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(args, **kwargs):
+    return subprocess.run(args, check=True, timeout=180, **kwargs)
+
+
+def check_library(library):
+    from commander.agent import addresses
+    bind = next((a for a in addresses() if ":" not in a), None)
+    if not bind:
+        raise RuntimeError("No non-loopback IPv4 interface")
+    env = dict(os.environ, PYTHONPATH=str(ROOT))
+    for script, flags in (
+        ("test_ice_agent.py", [bind]),
+        ("test_ice_session.py", [bind]),
+        ("test_ice_bridge.py", ["--bind", bind]),
+    ):
+        run([sys.executable, str(ROOT / "tools" / script), str(library), *flags],
+            cwd=ROOT, env=env)
+
+
+def build(directory):
+    source, output, install = (directory / p for p in ("source", "build", "install"))
+    run(["git", "clone", "--quiet", "--depth", "1", "--branch", TAG,
+         "https://github.com/paullouisageneau/libjuice.git", str(source)])
+    revision = run(["git", "-C", str(source), "rev-parse", "HEAD"],
+                   capture_output=True, text=True).stdout.strip()
+    if revision != PIN:
+        raise RuntimeError("Pinned native source revision mismatch")
+    run(["cmake", "-S", str(source), "-B", str(output),
+         "-DBUILD_SHARED_LIBS=ON", "-DNO_SERVER=ON", "-DNO_TESTS=ON",
+         "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_INSTALL_PREFIX=" + str(install)])
+    run(["cmake", "--build", str(output), "--config", "Release", "--parallel", "2"])
+    run(["cmake", "--install", str(output), "--config", "Release"])
+    filename = "juice.dll" if sys.platform == "win32" else (
+        "libjuice.dylib" if sys.platform == "darwin" else "libjuice.so")
+    libraries = list(install.rglob(filename))
+    if len(libraries) != 1 or not libraries[0].is_file():
+        raise RuntimeError("Expected exactly one installed native library")
+    check_library(libraries[0].resolve())
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--library", type=Path,
+                        help="Test an existing trusted build instead of downloading/building")
+    args = parser.parse_args()
+    if args.library:
+        check_library(args.library.resolve(strict=True))
+    else:
+        with tempfile.TemporaryDirectory(prefix="commander-native-ice-") as d:
+            build(Path(d))

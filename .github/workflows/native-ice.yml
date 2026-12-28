@@ -1,0 +1,25 @@
+name: Portable native ICE acceptance
+on:
+  push:
+    paths:
+      - 'commander/ice_*.py'
+      - 'tools/test_ice*.py'
+      - 'tools/verify_native_ice.py'
+      - '.github/workflows/native-ice.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-ice:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m tools.verify_native_ice

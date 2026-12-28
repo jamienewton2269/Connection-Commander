@@ -25,6 +25,22 @@ FreeRDP and VNC viewers must be installed separately where available. Remote
 Utilities automatic launch is currently Windows specific; manual direct
 handoff to other vendor-supported viewers may be possible.
 
+## Portable direct traversal
+
+The endpoint-only libjuice v1.7.6 build is pinned to an exact upstream commit.
+Run `python -m tools.verify_native_ice` with Git, CMake, a C compiler and Python
+on Windows, Linux, macOS or BSD. The acceptance checks real bidirectional UDP
+connectivity, authenticated session/key signalling, and WireGuard-framed
+datagrams through the endpoint-local bridge. The fixture packets are not
+cryptographic WireGuard handshakes; see the separate Linux CGNAT packet lab
+for real kernel WireGuard acceptance. No relay, root access or system routing
+changes are needed for these portable checks.
+
+The native ICE CI matrix targets Linux, Windows, and macOS on Apple Silicon
+and Intel. BSD builds use the same command on a native BSD host; successful
+BSD compilation and real platform tunnel lifecycle remain acceptance gates.
+Native Apple mobile integration requires a separate app/extension build.
+
 ## Apple development
 
 The Swift package under `apple/` includes validated configurable HTTPS
