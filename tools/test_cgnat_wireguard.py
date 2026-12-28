@@ -29,6 +29,7 @@ from commander.directory_api import handler
 from commander.ice_agent import Agent
 from commander.tunnel import TunnelScope, TunnelLease
 from commander.tunnel_linux import LinuxTunnel
+from commander.tunnel_acceptance import exchange
 
 IP = "/usr/sbin/ip"
 NFT = "/usr/sbin/nft"
@@ -167,47 +168,6 @@ table ip lab {{
     ns(pid, NFT, "-f", "-", data=rules)
 
 
-def tcp_test(role, result):
-    try:
-        if role == "b":
-            with socket.socket() as listener, socket.socket() as denied:
-                denied.bind(("10.222.0.2", 49001))
-                denied.listen(1)
-                listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                listener.bind(("10.222.0.2", 49000))
-                listener.listen(1)
-                listener.settimeout(12)
-                conn, peer = listener.accept()
-                with conn:
-                    conn.settimeout(5)
-                    assert peer[0] == "10.222.0.1"
-                    assert conn.makefile("rb").read(len(DEMO)) == DEMO
-                    conn.sendall(REPLY)
-                time.sleep(.8)  # Keep the unapproved listener alive for the negative check.
-        else:
-            deadline = time.monotonic() + 10
-            while True:
-                try:
-                    conn = socket.create_connection(("10.222.0.2", 49000), timeout=2)
-                    break
-                except OSError:
-                    if time.monotonic() >= deadline:
-                        raise
-                    time.sleep(.2)
-            with conn:
-                conn.settimeout(5)
-                conn.sendall(DEMO)
-                assert conn.makefile("rb").read(len(REPLY)) == REPLY
-            try:
-                with socket.create_connection(("10.222.0.2", 49001), timeout=.4):
-                    raise AssertionError("Unapproved service was reachable")
-            except TimeoutError:
-                pass
-        result.put(None)
-    except Exception as exc:
-        result.put(exc)
-
-
 def worker(args):
     own = "10.222.0.1" if args.role == "a" else "10.222.0.2"
     peer = "10.222.0.2" if args.role == "a" else "10.222.0.1"
@@ -239,27 +199,8 @@ def worker(args):
         print("ICE direct pair:", path["remote"]["address"],
               path["remote"]["kind"], flush=True)
 
-        # The reusable backend now owns the scoped route and firewall.
-        result = queue.Queue()
-        t = threading.Thread(target=tcp_test, args=(args.role, result), daemon=True)
-        t.start()
-        deadline = time.monotonic() + 15
-        succeeded = None
-        while time.monotonic() < deadline:
-            lease.pump(.02)
-            if succeeded is None:
-                try:
-                    error = result.get_nowait()
-                except queue.Empty:
-                    continue
-                if error is not None:
-                    raise error
-                succeeded = time.monotonic()
-            # Keep pumping until the other end has received TCP ACKs.
-            if succeeded is not None and time.monotonic() - succeeded > 1:
-                break
-        assert succeeded is not None, "TCP test timed out"
-        assert lease.bridge.transmitted and lease.bridge.received
+        checks = exchange(lease, scope)
+        assert all(checks.values())
         handshakes = run("wg", "show", backend.name, "latest-handshakes")
         assert int(handshakes.split()[-1]) > 0
         print("PASS: native WireGuard handshake and TCP exchange through selected ICE socket",
