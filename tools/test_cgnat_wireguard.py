@@ -35,7 +35,7 @@ NFT = "/usr/sbin/nft"
 PUBLIC = "203.0.113.10"
 STUN_PORT = 3478
 COOKIE = 0x2112A442
-WG_PORT, SHIM_PORT = 51820, 51821
+WG_PORT, SHIM_PORT, ICE_PORT = 51820, 51821, 42000
 DEMO = b"commander-encrypted-packet-lab"
 REPLY = b"direct-tunnel-confirmed"
 
@@ -120,20 +120,38 @@ def internet_link(pid, name, addr, index):
     ns(pid, IP, "link", "set", name, "up")
 
 
-def nat(pid, restrictive=None):
+def nat(pid, external, internal, restrictive=False, masquerade=False):
     ns(pid, "sh", "-c", "echo 1 > /proc/sys/net/ipv4/ip_forward")
-    # Restrictive test models destination-dependent mappings by assigning
-    # distinct fixed UDP source ports for STUN and peer destinations.
     translation = 'oifname "wan" masquerade'
+    extra = ""
+    gate = ""
     if restrictive:
         translation = (f'oifname "wan" ip daddr {PUBLIC} udp '
-                       f'snat to {restrictive}:41001; '
-                       f'oifname "wan" udp snat to {restrictive}:41002; '
+                       f'snat to {external}:41001; '
+                       f'oifname "wan" udp snat to {external}:41002; '
                        'oifname "wan" masquerade')
+    elif not masquerade:
+        # Explicit endpoint-independent mapping, address/port-dependent
+        # filtering. Only accept UDP from peers previously contacted.
+        translation = (f'oifname "wan" udp sport {ICE_PORT} snat to {external}:{ICE_PORT}; '
+                       'oifname "wan" masquerade')
+        extra = f"""
+ set allowed {{ type ipv4_addr . inet_service; flags dynamic,timeout; timeout 60s; }}
+ chain prerouting {{
+  type nat hook prerouting priority dstnat; policy accept;
+  iifname "wan" ip daddr {external} udp dport {ICE_PORT} dnat to {internal}:{ICE_PORT}
+ }}
+"""
+        gate = f"""
+  iifname "lan" oifname "wan" udp sport {ICE_PORT} update @allowed {{ ip daddr . udp dport }} accept
+  iifname "wan" oifname "lan" udp dport {ICE_PORT} ip saddr . udp sport @allowed accept
+"""
     rules = f"""
 table ip lab {{
+ {extra}
  chain forward {{
   type filter hook forward priority filter; policy drop;
+  {gate}
   ct state established,related accept
   iifname "lan" oifname "wan" accept
  }}
@@ -183,7 +201,7 @@ def worker(args):
     own = "10.222.0.1" if args.role == "a" else "10.222.0.2"
     peer = "10.222.0.2" if args.role == "a" else "10.222.0.1"
     config = {"server": args.origin, "identity": args.role, "token": args.role}
-    with Agent(args.library, args.bind, PUBLIC, STUN_PORT) as agent:
+    with Agent(args.library, args.bind, PUBLIC, STUN_PORT, local_port=ICE_PORT) as agent:
         agent.lib.juice_set_log_level(2)
         def trace_rpc(origin, identity, token, path, body, timeout=3):
             if body.get("kind") == "candidate":
@@ -281,9 +299,9 @@ def lab(args):
         ns(a, IP, "route", "add", "default", "via", "192.168.1.1")
         ns(b, IP, "route", "add", "default", "via", "192.168.2.1")
         ns(nb, IP, "route", "add", "default", "via", "100.64.0.1")
-        nat(na, "203.0.113.21" if args.restrictive else None)
-        nat(nb)
-        nat(cg, "203.0.113.22" if args.restrictive else None)
+        nat(na, "203.0.113.21", "192.168.1.2", args.restrictive, args.masquerade)
+        nat(nb, "100.64.0.2", "192.168.2.2", masquerade=args.restrictive or args.masquerade)
+        nat(cg, "203.0.113.22", "100.64.0.2", args.restrictive, args.masquerade)
 
         keys = {}
         for role in ("a", "b"):
@@ -360,6 +378,7 @@ def main():
     p.add_argument("library")
     p.add_argument("--restrictive", action="store_true")
     p.add_argument("--trace", action="store_true", help="Print UDP headers inside lab only")
+    p.add_argument("--masquerade", action="store_true", help="Use ordinary kernel masquerade without an explicit mapping profile")
     p.add_argument("--worker", action="store_true")
     for name in ("role", "bind", "remote-public", "origin", "session", "private-key", "peer-key"):
         p.add_argument("--" + name)
