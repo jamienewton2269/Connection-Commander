@@ -1,6 +1,7 @@
 """Only verified locally attached network prefixes; no fixed infrastructure IPs."""
 import ipaddress
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -31,6 +32,47 @@ def physical_linux(name, sysfs=Path("/sys/class/net")):
     )
 
 
+# Conservative local-network discovery for macOS and BSD. Require an active
+# Ethernet-like interface from known link drivers; never infer VPN/tunnel LANs.
+BSD_LINK = re.compile(r"(?:em|igb|igc|ix|ixl|re|bge|bce|bnxt|cxgbe|vtnet|vio|vmx|wm|vioif|ath|wlan|iwn|iwm|iwx|urtwn|run|ue|axen|ure|alc|ale|ena|hn|ne|le|bwi|bwn|rtwn|emac|mue|ure|aq|ice|lii|msk|nfe|sk|vr|fxp|gem|hme|rl|sis|stge|ste|vge|wb|xge)\d+\Z")
+
+def unix_interface_prefixes(output, platform):
+    blocks = []
+    current = None
+    for line in output.splitlines():
+        header = re.match(r"^([A-Za-z0-9_.-]+): flags=[^<]*<([^>]*)>", line)
+        if header:
+            current = (header.group(1), set(header.group(2).split(",")), [])
+            blocks.append(current)
+        elif current is not None and line[:1].isspace():
+            current[2].append(line.strip())
+    entries = []
+    for name, flags, lines in blocks:
+        eligible = re.fullmatch(r"en\d+",name) if platform=="darwin" else BSD_LINK.fullmatch(name)
+        if not eligible or not {"UP","RUNNING"}.issubset(flags):
+            continue
+        if not any(line.startswith(("ether ","lladdr ")) for line in lines):
+            continue
+        if any(line in ("status: inactive","status: no carrier","status: no network") for line in lines):
+            continue
+        for line in lines:
+            parts = line.split()
+            if len(parts)<4:
+                continue
+            try:
+                if parts[0]=="inet" and "netmask" in parts:
+                    mask=parts[parts.index("netmask")+1]
+                    if mask.lower().startswith("0x"):
+                        mask=str(ipaddress.IPv4Address(int(mask,16)))
+                    plen=ipaddress.IPv4Network("0.0.0.0/"+mask).prefixlen
+                    entries.append((parts[1],plen))
+                elif parts[0]=="inet6" and "prefixlen" in parts and "%" not in parts[1]:
+                    entries.append((parts[1],int(parts[parts.index("prefixlen")+1])))
+            except (ValueError, IndexError):
+                continue
+    return prefixes(entries)
+
+
 def detect(platform=None, runner=subprocess.run):
     platform = platform or sys.platform
     try:
@@ -53,6 +95,9 @@ def detect(platform=None, runner=subprocess.run):
                             for item in json.loads(completed.stdout)
                             if physical_linux(item["ifname"])
                             for addr in item.get("addr_info", []))
+        if platform=="darwin" or platform.startswith(("freebsd","openbsd","netbsd","dragonfly")):
+            completed=runner(["/sbin/ifconfig","-a"],capture_output=True,text=True,timeout=5,check=True)
+            return unix_interface_prefixes(completed.stdout, platform)
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
         pass
     return []

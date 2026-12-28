@@ -99,7 +99,7 @@ def main():
         try: run(*common,config["name"],config["services"],stop,lambda event:print(json.dumps(event),flush=True))
         except KeyboardInterrupt: stop.set()
         return 0
-    result=(connect_native if args.service=="vnc" else connect)(*common,args.target,args.service,args.local_network or detect(),args.username)
+    result=(connect_native if args.service in ("rdp","vnc") else connect)(*common,args.target,args.service,args.local_network or detect(),args.username)
     print(json.dumps(result))
     return 0 if result.get("reachable") else 1
 
