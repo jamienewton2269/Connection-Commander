@@ -1,0 +1,62 @@
+package xyz.jnsystems.commander
+
+import android.os.SystemClock
+import org.junit.Assert.*
+import org.junit.Test
+
+class NativeIceInstrumentedTest {
+    private fun pump(a:NativeIceAgent,b:NativeIceAgent,received:MutableList<ByteArray>) {
+        repeat(128) {
+            when(val e=a.poll() ?: return) {
+                is NativeIceAgent.Event.Candidate -> {
+                    if(runCatching { NativeIcePolicy.candidate(e.value) }.isSuccess) b.candidate(e.value)
+                }
+                NativeIceAgent.Event.Done -> b.remoteDone()
+                is NativeIceAgent.Event.Datagram -> received.add(e.value)
+                is NativeIceAgent.Event.State -> check(e.value!=5)
+            }
+        }
+    }
+    @Test fun nativeDirectExchangeAndClose() {
+        NativeIceAgent().use { a ->
+            NativeIceAgent().use { b ->
+                val da=a.description(); val db=b.description()
+                a.remoteDescription(db); b.remoteDescription(da)
+                a.gather(); b.gather()
+                val ra=mutableListOf<ByteArray>(); val rb=mutableListOf<ByteArray>()
+                val one=ByteArray(1200){(it%251).toByte()}
+                val two=ByteArray(1200){((it+113)%251).toByte()}
+                val deadline=SystemClock.elapsedRealtime()+20000
+                var sent=false
+                while(SystemClock.elapsedRealtime()<deadline) {
+                    pump(a,b,ra); pump(b,a,rb)
+                    if(!sent && a.state() in 3..4 && b.state() in 3..4) {
+                        assertNotNull(a.directPair()); assertNotNull(b.directPair())
+                        a.send(one); b.send(two); sent=true
+                    }
+                    if(ra.size==1 && rb.size==1) break
+                    Thread.sleep(20)
+                }
+                assertTrue("direct exchange timed out",sent)
+                assertEquals(1,ra.size); assertEquals(1,rb.size)
+                assertArrayEquals(two,ra.single()); assertArrayEquals(one,rb.single())
+                a.close(); a.close()
+                try { a.state(); fail("Closed handle accepted") } catch (_:IllegalStateException) {}
+            }
+        }
+    }
+
+    @Test fun rejectsNonDirectAndMalformedInputs() {
+        NativeIceAgent().use { a ->
+            try { a.send(byteArrayOf(1)); fail("Send before connection") } catch (_:IllegalStateException) {}
+            try { a.remoteDescription("a=ice-ufrag:abcd\na=ice-pwd:abcdefgh\na=candidate:1 1 udp 1 10.0.0.1 1234 typ host"); fail("Inline candidate accepted") }
+            catch (_:IllegalArgumentException) {}
+        }
+        for (bad in listOf("a=candidate:1 1 udp 1 10.0.0.2 1234 typ relay",
+            "a=candidate:1 1 tcp 1 10.0.0.2 1234 typ host","a=candidate:1 1 udp 1 example.org 1234 typ host",
+            "a=candidate:1 1 udp 1 127.0.0.1 1234 typ host",
+            "a=candidate:1 1 udp 1 10.0.0.2 0 typ host")) {
+            try { NativeIcePolicy.candidate(bad); fail("Invalid candidate accepted") } catch (_:IllegalArgumentException) {}
+        }
+    }
+}

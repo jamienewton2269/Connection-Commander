@@ -38,8 +38,16 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
         -I"$tmp/source/include" android/ice-smoke.c \
         -L"$output/$abi" -ljuice -Wl,-z,max-page-size=16384 \
         -Wl,-z,common-page-size=16384 -o "$output/$abi/ice-smoke"
+    cmake --build "$build" --config Release --parallel 2 --target juice-static
+    "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/$target-clang" \
+        -std=c11 -Wall -Wextra -Werror -O2 -fPIC -shared -fvisibility=hidden \
+        -DJUICE_STATIC -I"$tmp/source/include" android/ice-jni.c "$build/libjuice-static.a" \
+        -Wl,--exclude-libs,ALL -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 \
+        -Wl,-soname,libcommander_ice.so -o "$output/$abi/libcommander_ice.so"
+    "$readelf" -h -l -d -W "$output/$abi/libcommander_ice.so" > "$output/$abi/JNI-ELF.txt"
     "$readelf" -h -l -d -W "$output/$abi/libjuice.so" > "$output/$abi/ELF.txt"
-    python3 - "$abi" "$output/$abi/ELF.txt" <<'PY'
+    for report in "$output/$abi/ELF.txt" "$output/$abi/JNI-ELF.txt"; do
+    python3 - "$abi" "$report" <<'PY'
 import pathlib, re, sys
 abi, path = sys.argv[1:]
 text = pathlib.Path(path).read_text()
@@ -53,6 +61,7 @@ if abi != "armeabi-v7a":
     assert all(int(value, 0) >= 16384 for value in loads), text
 print("PASS:", abi, "ELF architecture, shared object and requested page alignment")
 PY
+    done
 done
 cp "$tmp/source/LICENSE" "$output/LICENSE"
 git -C "$tmp/source" archive --format=tar.gz --output="$output/libjuice-source.tar.gz" "$pin"

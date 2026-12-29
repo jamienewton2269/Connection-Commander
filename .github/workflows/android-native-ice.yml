@@ -6,6 +6,12 @@ on:
       - '.github/workflows/android-native-ice.yml'
       - 'android/build-native-ice.sh'
       - 'android/ice-smoke.c'
+      - 'android/ice-jni.c'
+      - 'android/app/src/main/java/**'
+      - 'android/app/src/androidTest/**'
+      - 'android/app/build.gradle.kts'
+      - 'android/gradle.properties'
+      - 'android/run-ice-app-test.sh'
       - 'android/run-ice-emulator.sh'
 permissions:
   contents: read
@@ -55,6 +61,20 @@ jobs:
           path: dist/android-native-ice
       - name: Verify compiled artifact
         run: cd dist/android-native-ice && sha256sum -c SHA256SUMS
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Stage native JNI for disposable debug APK only
+        run: |
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            mkdir -p "android/app/src/debug/jniLibs/$abi"
+            cp "dist/android-native-ice/$abi/libcommander_ice.so" "android/app/src/debug/jniLibs/$abi/"
+          done
+          gradle -p android :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable disposable runner KVM
         run: |
           if [ -e /dev/kvm ]; then
@@ -69,4 +89,4 @@ jobs:
           target: default
           arch: x86_64
           disable-animations: false
-          script: bash android/run-ice-emulator.sh
+          script: bash android/run-ice-emulator.sh && bash android/run-ice-app-test.sh
