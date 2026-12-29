@@ -1,0 +1,31 @@
+name: Android native ICE cross-build
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/android-native-ice.yml'
+      - 'android/build-native-ice.sh'
+permissions:
+  contents: read
+jobs:
+  cross-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare pinned NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f "$ANDROID_HOME/ndk/27.2.12479018/source.properties" ]; then
+            sdkmanager "ndk;27.2.12479018"
+          fi
+      - name: Compile endpoint-only native ICE and verify ELF
+        run: bash android/build-native-ice.sh "$ANDROID_HOME/ndk/27.2.12479018" dist/android-native-ice
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConnectionCommander-Android-Native-ICE
+          path: dist/android-native-ice/
+          if-no-files-found: error

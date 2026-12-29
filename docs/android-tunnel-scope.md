@@ -27,3 +27,9 @@ The current APK does not start a VpnService, request its permission or alter
 routing. Direct viewer handoff stays unchanged. The next gate is a native
 encrypted transport implementation and actual emulator/device packets
 (including denied traffic and cleanup), not simply successful compilation.
+
+The separate Android native ICE CI job cross-compiles the same pinned libjuice
+revision for arm64-v8a, armeabi-v7a and x86_64 (API 26 minimum), checks architecture
+and 64-bit ELF load alignment, and archives the source/license/digests. No
+library is added to the APK yet. Successful compilation does not establish
+JNI, actual Android UDP connectivity, WireGuard or packet-gate integration.
