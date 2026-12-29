@@ -24,6 +24,8 @@ class MainActivity : Activity() {
     private lateinit var scan: Button
     private lateinit var forget: Button
     private lateinit var discover: Button
+    private lateinit var peer: EditText
+    private lateinit var connections: LinearLayout
     private var boundOrigin: String? = null
     private var busy = false
 
@@ -79,6 +81,7 @@ class MainActivity : Activity() {
         scan.isEnabled = !busy && boundOrigin == null
         forget.isEnabled = !busy
         discover.isEnabled = !busy
+        for (idx in 0 until connections.childCount) connections.getChildAt(idx).isEnabled = !busy
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -108,9 +111,10 @@ class MainActivity : Activity() {
         enroll = action("Enroll this device")
         identity = field("Device identity (manual enrollment)")
         token = field("Device token (manual enrollment)").also { sensitive(it) }
-        val peer = field("Remote device identity")
+        peer = field("Remote device identity")
         discover = action("Discover remote device")
         result = TextView(this).apply { text = "Scan an invitation or enter your directory details"; setTextIsSelectable(true); panel.addView(this) }
+        connections = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; panel.addView(this) }
         forget = action("Forget credentials / change server")
         store = CredentialStore(this)
         try {
@@ -125,7 +129,7 @@ class MainActivity : Activity() {
         controls()
         forget.setOnClickListener {
             try {
-                store.clear(); boundOrigin = null; token.setText(""); identity.setText(""); invitation.setText("")
+                store.clear(); boundOrigin = null; token.setText(""); identity.setText(""); invitation.setText(""); connections.removeAllViews()
                 result.text = "Credentials removed. You can choose a server or enroll again."
                 controls()
             } catch (_: Exception) { result.text = "Could not clear saved credentials" }
@@ -187,9 +191,10 @@ class MainActivity : Activity() {
                 result.text = "Check device identity and credentials"; return@setOnClickListener
             }
             val creds = CredentialStore.Credentials(base, id, secret)
-            busy = true; controls(); result.text = "Discovering…"
+            connections.removeAllViews(); busy = true; controls(); result.text = "Discovering…"
             Thread {
                 var authenticated = false
+                var device: JSONObject? = null
                 val output = try {
                     val (status, response) = post(base, "/v1/lookup", JSONObject().put("identity", target), creds)
                     authenticated = status == 200 || status == 404
@@ -197,7 +202,7 @@ class MainActivity : Activity() {
                         if (persist) store.save(creds) else store.clear()
                     }
                     when (status) {
-                        200 -> requireNotNull(response).toString(2)
+                        200 -> requireNotNull(response).also { device = it }.toString(2)
                         404 -> "Remote device not found or unavailable"
                         401 -> "Credentials rejected. Forget them and enroll again."
                         else -> "Directory response: " + status
@@ -206,10 +211,59 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (authenticated) boundOrigin = base
                     result.text = output; busy = false; controls()
+                    if (!isFinishing && !isDestroyed) showConnections(device,target)
                 }
             }.start()
         }
         setContentView(scroll)
+    }
+
+
+    private fun showConnections(record: JSONObject?, target: String) {
+        connections.removeAllViews()
+        if (record == null || record.optString("identity") != target || !record.optBoolean("online")) return
+        val advertised = record.optJSONObject("services") ?: return
+        for (service in RoutePolicy.services) {
+            if (!advertised.has(service)) continue
+            connections.addView(Button(this).apply {
+                text = "Connect ${service.uppercase()} to $target"
+                setOnClickListener { connectFresh(target,service) }
+            })
+        }
+        controls()
+    }
+
+    private fun connectFresh(target: String, service: String) {
+        if (busy || peer.text.toString().trim() != target) {
+            result.text = "Discover the selected device again"; return
+        }
+        val base = try { origin(server.text.toString()) } catch (_: Exception) {
+            result.text = "Invalid directory"; return
+        }
+        val id=identity.text.toString().trim()
+        val key=token.text.toString()
+        if (boundOrigin != base || !validIdentity(id) || !validSecret(key) || id == target) {
+            result.text = "Valid enrolled viewer identity required"; return
+        }
+        val credentials=CredentialStore.Credentials(base,id,key)
+        busy=true; controls(); result.text="Checking direct route…"
+        Thread {
+            val route=try {
+                val (status,record)=post(base,"/v1/lookup",JSONObject().put("identity",target),credentials)
+                require(status==200)
+                DirectRoutes.resolve(this,requireNotNull(record),target,service)
+            } catch (_: Exception) { null }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                busy=false; controls()
+                if (route==null) result.text="No reachable direct service. No relay attempted."
+                else {
+                    result.text="Direct service reachable. Native client handles authentication."
+                    if (hasWindowFocus() && peer.text.toString().trim() == target) NativeHandoff.launch(this,service,route.first,route.second)
+                    else result.text="Direct service reachable. Return and tap Connect again."
+                }
+            }
+        }.start()
     }
 
     @Deprecated("Required by the scanner activity")
