@@ -39,10 +39,10 @@ def wait_for_service(lease,scope,timeout=12,probe=scoped_probe):
 
 def backend_for(args):
     if sys.platform=="win32":
-        from commander.tunnel_windows import native_windows_tunnel
+        from commander.tunnel_windows_supervised import SupervisedWindowsTunnel
         values=(args.wireguard_dll,args.wireguard_sha256,args.wg_exe,args.helper_dll)
         if not all(values): raise ValueError("Explicit trusted Windows native libraries required")
-        return native_windows_tunnel(args.wireguard_port,*values)
+        return SupervisedWindowsTunnel(args.wireguard_port,*values)
     if sys.platform.startswith("linux"):
         from commander.tunnel_linux_supervised import SupervisedLinuxTunnel
         return SupervisedLinuxTunnel(args.wireguard_port)
