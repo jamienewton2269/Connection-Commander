@@ -6,7 +6,8 @@ cd "$(dirname "$0")"
 swift build -c release --product CommanderMac --arch arm64 --arch x86_64
 bin="$(swift build -c release --product CommanderMac --arch arm64 --arch x86_64 --show-bin-path)/CommanderMac"
 test -x "$bin"
-lipo -verify_arch arm64 x86_64 "$bin"
+lipo "$bin" -verify_arch arm64 x86_64
+lipo "$bin" -archs
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 app="$work/Connection Commander.app"
