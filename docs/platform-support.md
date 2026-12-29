@@ -14,7 +14,8 @@ server-side session relay or mandatory permanent VPN.
 | iOS and iPadOS | Swift directory/Keychain/SwiftUI library; both simulator architectures compiled; signed device app pending | App-scoped capabilities only; system-wide unattended host is not promised | Signed packet tunnel extension, user consent and physical testing pending |
 | Android | Android directory pilot on physical hardware; 0.3.0 native viewer handoff built, physical acceptance pending | App-scoped permitted services; no root requirement | Android VpnService integration and user consent pending |
 | FreeBSD | Native VM HTTPS enrollment, direct TCP and native ICE UDP validated; physical viewer pending | Report configured services | OS-specific WireGuard/tun integration and service lifecycle pending |
-| OpenBSD, NetBSD, DragonFly BSD | Python agent and native launcher profiles; native execution not yet verified | Report configured services | OS-specific WireGuard/tun integration and service lifecycle pending |
+| DragonFly BSD | Native VM HTTPS, TCP and ICE UDP acceptance passed | Report configured services | OS-specific WireGuard/tun integration and service lifecycle pending |
+| OpenBSD, NetBSD | OpenBSD native HTTPS and TCP acceptance passed; native ICE verification pending. NetBSD acceptance pending. | Report configured services | OS-specific WireGuard/tun integration and service lifecycle pending |
 | ChromeOS | Android or Linux environment where supported | Environment-specific, no assumed system-wide host | Acceptance pending |
 | Other Apple platforms (tvOS, watchOS, visionOS) | Evaluate companion or viewer capabilities if useful | Subject to OS restrictions | No unsupported host claims |
 

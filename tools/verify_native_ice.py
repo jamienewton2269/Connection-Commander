@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import platform
+import re
 import shutil
 import os
 from pathlib import Path
@@ -75,6 +76,23 @@ def stage_library(library, source, destination):
     (destination / "SHA256SUMS").write_text("\n".join(checksums) + "\n", encoding="ascii")
 
 
+def installed_library(install, platform_name=None):
+    """Locate the unique installed library; OpenBSD may omit the .so symlink."""
+    platform_name = platform_name or sys.platform
+    filename = "juice.dll" if platform_name == "win32" else (
+        "libjuice.dylib" if platform_name == "darwin" else "libjuice.so")
+    libraries = list(install.rglob(filename))
+    if not libraries and platform_name.startswith("openbsd"):
+        candidates = [p for p in install.rglob("libjuice.so.*")
+                      if re.fullmatch(r"libjuice\.so(?:\.\d+)+", p.name) and p.is_file()]
+        # Version aliases are allowed only if they identify the same file.
+        libraries = sorted({p.resolve(strict=True) for p in candidates})
+    if (len(libraries) != 1 or not libraries[0].is_file()
+            or not libraries[0].resolve().is_relative_to(install.resolve())):
+        raise RuntimeError("Expected exactly one installed native library")
+    return libraries[0]
+
+
 def build(directory, destination=None):
     source, output, install = (directory / p for p in ("source", "build", "install"))
     run(["git", "clone", "--quiet", "--depth", "1", "--branch", TAG,
@@ -88,14 +106,10 @@ def build(directory, destination=None):
          "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_INSTALL_PREFIX=" + str(install)])
     run(["cmake", "--build", str(output), "--config", "Release", "--parallel", "2"])
     run(["cmake", "--install", str(output), "--config", "Release"])
-    filename = "juice.dll" if sys.platform == "win32" else (
-        "libjuice.dylib" if sys.platform == "darwin" else "libjuice.so")
-    libraries = list(install.rglob(filename))
-    if len(libraries) != 1 or not libraries[0].is_file():
-        raise RuntimeError("Expected exactly one installed native library")
-    check_library(libraries[0].resolve())
+    library = installed_library(install)
+    check_library(library.resolve())
     if destination is not None:
-        stage_library(libraries[0], source, destination)
+        stage_library(library, source, destination)
 
 
 if __name__ == "__main__":

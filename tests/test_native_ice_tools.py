@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 from unittest.mock import patch, MagicMock
-from tools.verify_native_ice import find_bind_address, stage_library, PIN
+from tools.verify_native_ice import find_bind_address, stage_library, installed_library, PIN
 
 
 class NativeIceToolsTests(unittest.TestCase):
@@ -53,3 +53,22 @@ class NativeIceToolsTests(unittest.TestCase):
             self.assertEqual(set(checks), {"juice.dll", "LICENSE", "BUILD.json", "libjuice-source.tar.gz"})
             with self.assertRaises(FileExistsError):
                 stage_library(library, source, out)
+
+    def test_openbsd_versioned_library(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            library=root/"libjuice.so.1.7.6"
+            library.write_bytes(b"fixture")
+            self.assertEqual(installed_library(root,"openbsd7"),library.resolve())
+            with self.assertRaises(RuntimeError):
+                installed_library(root,"linux")
+            (root/"libjuice.so.2.0").write_bytes(b"other")
+            with self.assertRaises(RuntimeError):
+                installed_library(root,"openbsd7")
+
+    def test_conventional_library_keeps_name(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            library=root/"libjuice.so"
+            library.write_bytes(b"fixture")
+            self.assertEqual(installed_library(root,"freebsd14"),library)

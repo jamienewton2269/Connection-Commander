@@ -23,3 +23,5 @@ Initial OpenBSD run exposed the LibreSSL system trust override difference.
 The portable client now accepts an explicit process-scoped CA bundle, with
 certificate and hostname verification unchanged. The lab uses that option;
 no OS trust store is modified. A fresh VM rerun is required.
+
+Initial results: [DragonFly BSD 6.4.0](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52499898443) passed all 201 regressions, actual HTTPS lifecycle, direct TCP, native UDP and bridge fixtures, and produced an artifact. OpenBSD passed 204 regressions and real verified HTTPS/TCP on the [second run](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52500415540), then compiled libjuice but failed to locate the versioned installed shared library. The selector now handles unique versioned OpenBSD binaries without accepting ambiguous builds. Full native UDP acceptance is pending on OpenBSD and NetBSD.
