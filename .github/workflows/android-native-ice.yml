@@ -19,11 +19,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ ! -f "$ANDROID_HOME/ndk/27.2.12479018/source.properties" ]; then
-            sdkmanager "ndk;27.2.12479018"
+          ndk="$ANDROID_HOME/ndk/27.2.12479018"
+          if [ ! -f "$ndk/source.properties" ]; then
+            # Official r27c Linux release archive/checksum; no mutable tool installer.
+            archive="$RUNNER_TEMP/android-ndk-r27c-linux.zip"
+            curl --fail --show-error --silent --location --retry 2 \
+              https://dl.google.com/android/repository/android-ndk-r27c-linux.zip -o "$archive"
+            echo "090e8083a715fdb1a3e402d0763c388abb03fb4e  $archive" | sha1sum -c -
+            unzip -q "$archive" -d "$RUNNER_TEMP"
+            ndk="$RUNNER_TEMP/android-ndk-r27c"
+            rm "$archive"
           fi
+          test -f "$ndk/source.properties"
+          echo "COMMANDER_NDK=$ndk" >> "$GITHUB_ENV"
       - name: Compile endpoint-only native ICE and verify ELF
-        run: bash android/build-native-ice.sh "$ANDROID_HOME/ndk/27.2.12479018" dist/android-native-ice
+        run: bash android/build-native-ice.sh "$COMMANDER_NDK" dist/android-native-ice
       - uses: actions/upload-artifact@v4
         with:
           name: ConnectionCommander-Android-Native-ICE
