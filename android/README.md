@@ -45,3 +45,14 @@ with the same private key. On Linux, set COMMANDER_KEYSTORE and
 COMMANDER_KEYPASS_FILE, then `bash build.sh`. The build verifies APK signatures
 and direct-route numeric/URL checks. Never include a private signing key,
 enrollment token, or device config in source or an APK.
+
+### Gradle Aurora pilot: direct-network gate
+
+The Gradle pilot only probes the app's active, non-VPN Wi-Fi, Ethernet or cellular
+default network. Private addresses must match that Wi-Fi/Ethernet network's
+prefix; cellular does not infer a private LAN. It does not select a background
+network, bypass a VPN or change network settings. A network change between
+probe and viewer handoff requires a fresh connection attempt. The viewer may
+have its own per-app VPN/routing policy, so a successful TCP probe is not proof
+of the viewer's subsequent path or authentication. Existing VPNs are never
+modified. Temporary direct-tunnel support remains a separate acceptance gate.

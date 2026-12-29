@@ -6,11 +6,14 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import org.json.JSONObject
 
 object RoutePolicy {
     val services = listOf("rdp", "ru", "ssh", "vnc")
     fun numeric(raw: String): InetAddress {
+        require(raw.length <= 45)
         if (raw.contains(":")) require(raw.matches(Regex("[0-9A-Fa-f:.]+")))
         else {
             require(raw.matches(Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}")))
@@ -19,6 +22,9 @@ object RoutePolicy {
         return InetAddress.getByName(raw).also {
             require(!it.isAnyLocalAddress && !it.isLoopbackAddress &&
                 !it.isMulticastAddress && !it.isLinkLocalAddress)
+            val bytes = it.address.map { b -> b.toInt() and 255 }
+            if (bytes.size == 4) require(bytes[0] in 1..223)
+            else require(bytes.take(12).any { b -> b != 0 })
         }
     }
     fun samePrefix(a: InetAddress, b: InetAddress, bits: Int): Boolean {
@@ -50,23 +56,53 @@ object RoutePolicy {
     }
 }
 
+/**
+ * A direct launch is eligible only on the application's current physical default
+ * network. Never select a secondary network or bind around a configured VPN.
+ * A third-party viewer can have different per-app routing: this is a probe,
+ * not a guarantee about the viewer's subsequent traffic.
+ */
 object DirectRoutes {
-    fun resolve(context: Context, record: JSONObject, target: String, service: String): Pair<String,Int> {
-        require(record.optString("identity") == target && record.optBoolean("online"))
+    data class Resolved(val address: String, val port: Int, val network: Network)
+    private data class Snapshot(val network: Network, val links: List<Pair<InetAddress, Int>>)
+
+    private fun snapshot(context: Context): Snapshot? {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = cm.activeNetwork ?: return null
+        val caps = cm.getNetworkCapabilities(network) ?: return null
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
+            !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) return null
+        val lan = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        if (!lan && !caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return null
+        val properties = cm.getLinkProperties(network) ?: return null
+        val links = if (lan) properties.linkAddresses.map { it.address to it.prefixLength } else emptyList()
+        if (cm.activeNetwork != network) return null
+        return Snapshot(network, links)
+    }
+
+    fun stillCurrent(context: Context, route: Resolved): Boolean {
+        val current = snapshot(context) ?: return false
+        if (current.network != route.network) return false
+        return RoutePolicy.candidates(listOf(route.address), current.links).isNotEmpty()
+    }
+
+    fun resolve(context: Context, record: JSONObject, target: String, service: String): Resolved {
+        require(record.opt("identity") == target && record.opt("online") == true)
         require(service in RoutePolicy.services)
-        val port = record.getJSONObject("services").getInt(service)
-        require(port in 1..65535)
+        val port = record.getJSONObject("services").get(service)
+        require(port is Int && port in 1..65535)
         val raw = record.getJSONArray("addresses")
         require(raw.length() <= 32)
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val links = cm.allNetworks.flatMap { network ->
-            cm.getLinkProperties(network)?.linkAddresses.orEmpty().map { it.address to it.prefixLength }
-        }
-        val candidates = RoutePolicy.candidates((0 until raw.length()).map { raw.getString(it) },links)
+        val current = snapshot(context) ?: throw java.io.IOException("No eligible physical default network")
+        val candidates = RoutePolicy.candidates((0 until raw.length()).map { raw.get(it) as? String ?: throw java.io.IOException("Invalid address") }, current.links)
         for (a in candidates.take(8)) {
+            val route = Resolved(a.hostAddress!!, port, current.network)
+            if (!stillCurrent(context, route)) break
             try {
                 Socket().use { it.connect(InetSocketAddress(a,port),1000) }
-                return a.hostAddress!! to port
+                if (stillCurrent(context, route)) return route
+                break
             } catch (_: java.io.IOException) { }
         }
         throw java.io.IOException("No direct route")

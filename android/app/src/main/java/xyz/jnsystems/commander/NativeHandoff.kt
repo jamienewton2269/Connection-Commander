@@ -24,12 +24,14 @@ object NativeHandoff {
             a.startActivity(Intent.createChooser(i,"Choose ${scheme.uppercase()} client")); true
         }
     } catch (_: Exception) { false }
-    fun launch(a: Activity, service: String, address: String, port: Int) {
+    fun launch(a: Activity, service: String, address: String, port: Int, stillCurrent: () -> Boolean) {
+        if (!stillCurrent()) { notice(a,"Network or selection changed. Tap Connect again."); return }
         require(service in RoutePolicy.services)
         val endpoint=RoutePolicy.endpoint(address,port)
         if (service=="ssh") {
             AlertDialog.Builder(a).setTitle("SSH · $endpoint")
                 .setItems(arrayOf("Open SSH URI handler","Open Termux (copy command)")) { _, index ->
+                    if (!stillCurrent()) { notice(a,"Network or selection changed. Tap Connect again."); return@setItems }
                     if (index==0) {
                         if (!uri(a,"ssh",endpoint)) notice(a,"No SSH URI handler. Use Termux instead.")
                     } else {

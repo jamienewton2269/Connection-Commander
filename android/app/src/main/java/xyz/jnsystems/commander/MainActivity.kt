@@ -256,11 +256,15 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 busy=false; controls()
-                if (route==null) result.text="No reachable direct service. No relay attempted."
+                if (route==null) result.text="No reachable direct service on the current physical network. If a VPN is active, disconnect it and retry. No relay attempted."
                 else {
                     result.text="Direct service reachable. Native client handles authentication."
-                    if (hasWindowFocus() && peer.text.toString().trim() == target) NativeHandoff.launch(this,service,route.first,route.second)
-                    else result.text="Direct service reachable. Return and tap Connect again."
+                    if (hasWindowFocus() && peer.text.toString().trim() == target && DirectRoutes.stillCurrent(this,route)) {
+                        NativeHandoff.launch(this,service,route.address,route.port) {
+                            DirectRoutes.stillCurrent(this,route) && peer.text.toString().trim() == target &&
+                                boundOrigin == base && identity.text.toString().trim() == id && token.text.toString() == key
+                        }
+                    } else result.text="Network or selection changed. Tap Connect again."
                 }
             }
         }.start()
