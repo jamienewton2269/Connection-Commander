@@ -15,7 +15,7 @@ from commander.presence import fetch_devices
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="mode",required=True)
-    for mode in ("serve","agent","connect","report-once","prepare","enroll","list","dashboard","invite","revoke","join"):
+    for mode in ("serve","agent","connect","report-once","prepare","enroll","list","dashboard","invite","revoke","join","open-tunnel-viewer"):
         p=sub.add_parser(mode)
         p.add_argument("--config",required=True,type=Path)
         if mode in ("prepare","join"):
@@ -30,11 +30,15 @@ def main():
             p.add_argument("--identity",required=True)
             p.add_argument("--group",required=True)
             p.add_argument("--digest",required=True)
-        if mode=="connect":
+        if mode in ("connect","open-tunnel-viewer"):
             p.add_argument("target")
             p.add_argument("service",choices=["ru","rdp","ssh","vnc"])
             p.add_argument("--local-network",action="append",default=[])
             p.add_argument("--username")
+            if mode=="open-tunnel-viewer":
+                p.add_argument("--local",required=True)
+                p.add_argument("--remote",required=True)
+                p.add_argument("--port",required=True,type=int)
     args=parser.parse_args()
     if args.mode in ("prepare","join"):
         services={}
@@ -98,6 +102,15 @@ def main():
         stop=threading.Event()
         try: run(*common,config["name"],config["services"],stop,lambda event:print(json.dumps(event),flush=True))
         except KeyboardInterrupt: stop.set()
+        return 0
+    if args.mode=="open-tunnel-viewer":
+        from commander.service_scope import open_viewer
+        from commander.tunnel_scope import TunnelScope
+        from commander.ssh_profiles import load_aliases
+        scope=TunnelScope(args.local,args.remote,args.port,"viewer")
+        alias=load_aliases(args.config).get(args.target) if args.service=="ssh" else None
+        proc=open_viewer(config,args.target,scope,args.service,args.username,alias)
+        print(json.dumps({"started":True,"pid":proc.pid,"service":args.service}))
         return 0
     result=(connect_native if args.service in ("rdp","vnc") else connect)(*common,args.target,args.service,args.local_network or detect(),args.username)
     print(json.dumps(result))

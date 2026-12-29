@@ -1,0 +1,22 @@
+# Explicit temporary service tunnel workflow (experimental)
+
+The existing direct dashboard remains the default and does not elevate or automatically start a tunnel. For authorized Windows/Linux lab endpoints with trusted native components and a compatible HTTPS directory supporting the v1 scope contract, the new source CLI supports explicit selection of one enrolled peer, already advertised RDP/RU/SSH/VNC TCP service, unused private IPv4 address pair and a bounded lifetime. No relay, permanent VPN, forwarding, DNS changes, or extra service on the directory host.
+
+Start the host-side owner from an explicitly authorized network-administration context, using its own enrolled configuration and selected viewer identity. It verifies the local configured service port and live selected peer. When it prints READY to accept a fresh request, start the corresponding viewer-side owner, with reciprocal addresses and the same service and port. The peer scope must match before adapter activation. The viewer owner pumps the encrypted path while checking that a TCP socket bound to the temporary local address can actually reach the selected service. Both print a structured ready record; Ctrl+C or bounded expiration removes the adapter and scoped guard. Keep each owner running for the session. No application is launched with elevation, and no remote credentials are supplied.
+
+For help with explicit local paths and options:
+
+```sh
+python -m commander.service_session --help
+python -m commander.direct_cli open-tunnel-viewer --help
+```
+
+In a **normal, non-elevated desktop shell** use the viewer's ready record and directory configuration to launch the native app. Illustrative command (change the addresses, identity, port, config to the authorized session):
+
+```sh
+python -m commander.direct_cli open-tunnel-viewer --config /path/to/agent.json host-test ssh --local 10.222.0.1 --remote 10.222.0.2 --port 22
+```
+
+The normal-user command independently checks current advertised service and a source-bound TCP connection before starting the existing application-specific launch profile. It will refuse elevated execution, missing route, offline host or changed advertised service. The client handles authentication, including SSH host key verification; an existing service bound only to a physical interface may be unreachable on the temporary address. This is not a proxy or an automatic firewall bypass. The explicit command is a manual lab handoff, not yet the automatic icon workflow or a proof of real native viewer login.
+
+2026-12-29: 198 Python regression tests; direct native IPv6 underlay lab with real authenticated service lookup, reciprocal scope, encrypted TCP exchange, denied service and teardown passed. Actual GUI/stock client authentication and cross-device physical acceptance still required. The existing production directory has not been upgraded; no new Fasthosts service has been installed.
