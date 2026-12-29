@@ -1,0 +1,29 @@
+# Android temporary direct-tunnel scope (experimental foundation)
+
+The Android viewer's first eligible temporary tunnel is IPv4/TCP only, with
+one selected peer and one authorised service port. `AndroidTunnelScope`
+implements the exact reciprocal version-one contract used by the directory.
+`AndroidTunnelPacketGate` is a bounded, fail-closed plaintext packet gate
+for eventual integration before encryption and after authenticated decryption.
+It rejects non-IPv4/TCP, malformed lengths, fragments, address/port mismatches,
+unsolicited inbound traffic and untracked tuples; only an outbound viewer
+SYN opens a tuple. The Android TCP stack retains sequence/checksum validation.
+The guard deliberately refuses excess tuples instead of evicting scope state;
+reset and whole-lease teardown clear state. This is not a complete TCP
+firewall or a VPN service; it is currently unit-tested code only.
+
+Before enabling a tunnel: require verified HTTPS lookup of the exact selected
+host and advertised port; authenticated reciprocal contract and public keys;
+direct ICE only with no TURN; OS consent; route/address overlap refusal;
+a dedicated per-app `VpnService` route for the peer /32 only; successful
+underlay binding and protected transport sockets; WireGuard encryption and
+an integration path that actually passes every plaintext packet through the
+gate. Never give an unfiltered raw TUN descriptor directly to a backend.
+Never displace an unrelated active VPN; never add a default route, DNS override,
+IP forwarding or service listener. Fail closed on revocation, network change,
+expiry, transport loss, malformed peer scope, or unsupported capability.
+
+The current APK does not start a VpnService, request its permission or alter
+routing. Direct viewer handoff stays unchanged. The next gate is a native
+encrypted transport implementation and actual emulator/device packets
+(including denied traffic and cleanup), not simply successful compilation.
