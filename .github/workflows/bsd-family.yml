@@ -1,0 +1,92 @@
+name: Additional BSD native acceptance
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/bsd-family.yml'
+      - 'tools/accept-bsd.sh'
+      - 'tools/test-test-environment.py'
+      - 'tools/verify_native_ice.py'
+      - 'commander/**'
+      - 'tests/**'
+permissions:
+  contents: read
+jobs:
+  openbsd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run in disposable OpenBSD VM
+        uses: vmactions/openbsd-vm@e134fcc94e49365caeaf8934e490b79381d4b1b4
+        with:
+          release: "7.9"
+          arch: x86_64
+          mem: 4096
+          cpu: 2
+          sync: rsync
+          copyback: true
+          debug-on-error: false
+          prepare: |
+            pkg_add -I python%3.13 cmake git
+          run: |
+            sh tools/accept-bsd.sh /usr/local/bin/python3.13
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConnectionCommander-openbsd-Native-ICE
+          path: dist/native-ice/
+          if-no-files-found: error
+  netbsd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run in disposable NetBSD VM
+        uses: vmactions/netbsd-vm@21339cf88be0feed8dbf0021713e38f0af80efb0
+        with:
+          release: "11.0"
+          arch: x86_64
+          mem: 4096
+          cpu: 2
+          sync: rsync
+          copyback: true
+          debug-on-error: false
+          prepare: |
+            /usr/sbin/pkg_add -u python312 py312-sqlite3 cmake git
+          run: |
+            sh tools/accept-bsd.sh /usr/pkg/bin/python3.12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConnectionCommander-netbsd-Native-ICE
+          path: dist/native-ice/
+          if-no-files-found: error
+  dragonflybsd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run in disposable DragonFly BSD VM
+        uses: vmactions/dragonflybsd-vm@e9e83dd4b7e413e002ff2a651fa8061f292fb50e
+        with:
+          release: "6.4.0"
+          arch: x86_64
+          mem: 4096
+          cpu: 2
+          sync: rsync
+          copyback: true
+          debug-on-error: false
+          prepare: |
+            pkg install -y python311 py311-sqlite3 cmake git
+          run: |
+            sh tools/accept-bsd.sh /usr/local/bin/python3.11
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConnectionCommander-dragonflybsd-Native-ICE
+          path: dist/native-ice/
+          if-no-files-found: error

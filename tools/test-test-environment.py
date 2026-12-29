@@ -42,9 +42,21 @@ def main():
     with tempfile.TemporaryDirectory() as td:
         root=Path(td)
         ca=root/"cert.pem"; key=root/"key.pem"; db=root/"db"
+        # Explicit SAN configuration also works with LibreSSL/older OpenSSL.
+        cert_config=root/"cert.cnf"
+        cert_config.write_text("[req]\n"
+                               "distinguished_name=dn\n"
+                               "prompt=no\n"
+                               "x509_extensions=extensions\n"
+                               "[dn]\nCN=localhost\n"
+                               "[extensions]\nsubjectAltName=DNS:localhost\n"
+                               "basicConstraints=critical,CA:TRUE\n"
+                               "keyUsage=critical,digitalSignature,keyEncipherment,keyCertSign\n"
+                               "subjectKeyIdentifier=hash\n"
+                               "authorityKeyIdentifier=keyid:always\n")
         subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes",
                         "-keyout",str(key),"-out",str(ca),"-days","1",
-                        "-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost"],
+                        "-config",str(cert_config)],
                        check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         prior=os.environ.get("SSL_CERT_FILE")
         os.environ["SSL_CERT_FILE"]=str(ca)

@@ -1,0 +1,20 @@
+# Additional BSD native acceptance
+
+The existing FreeBSD acceptance is extended to disposable OpenBSD 7.9,
+NetBSD 11.0 and DragonFly BSD 6.4.0 x86-64 VMs. Each job runs independently
+in GitHub Actions with pinned VM action revisions (see the workflow).
+
+The common acceptance script requires the full regression suite, packaged CLI,
+verified local HTTPS enrollment/discovery/revocation, direct TCP exchange,
+pinned endpoint-only ICE compilation, actual UDP/signalling/bridge fixtures,
+and artifact checksums. The generated test TLS certificate uses an explicit
+SAN config for OpenSSL and LibreSSL portability.
+
+No production host, routes, kernel firewall, relay or persistent VPN are
+configured. VM package installation is disposable; no application secrets,
+external application listeners or remote debugging are supplied.
+
+The workflow is a test gate, not a support claim. Results must be recorded
+per OS, with failures separated from successful native execution. Kernel
+WireGuard/tun scope enforcement and native viewer authentication remain
+separate tests on each BSD family.
