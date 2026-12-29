@@ -3,3 +3,5 @@ out/
 *.p12
 
 app/src/debug/jniLibs/
+
+app/src/androidTest/assets/cc-lab-ca.pem

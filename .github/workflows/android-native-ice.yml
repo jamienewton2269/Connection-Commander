@@ -13,6 +13,10 @@ on:
       - 'android/gradle.properties'
       - 'android/run-ice-app-test.sh'
       - 'android/run-ice-emulator.sh'
+      - 'android/prepare-ice-https-fixture.sh'
+      - 'android/ice-https-fixture.py'
+      - 'commander/ice_signalling.py'
+      - 'commander/directory_api.py'
 permissions:
   contents: read
 jobs:
@@ -74,6 +78,7 @@ jobs:
             mkdir -p "android/app/src/debug/jniLibs/$abi"
             cp "dist/android-native-ice/$abi/libcommander_ice.so" "android/app/src/debug/jniLibs/$abi/"
           done
+          bash android/prepare-ice-https-fixture.sh
           gradle -p android :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Enable disposable runner KVM
         run: |

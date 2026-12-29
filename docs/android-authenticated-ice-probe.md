@@ -23,3 +23,10 @@ published a description, a direct candidate and gathering completion, and
 never within a WireGuard/tunnel-scope session. Python negotiation supports
 this as an explicit probe-only mode; existing tunnel sessions are unchanged.
 This requires a coordinated directory upgrade before live deployment.
+
+The isolated HTTPS acceptance fixture uses the actual directory API and a
+new short-lived CA/server certificate generated in CI. The certificate is
+trusted only by the instrumentation process for positive tests; production
+TLS settings and Android system trust are unchanged. Test assertions cover
+untrusted certificates, wrong hostnames, bad credentials, cross-owner
+isolation, premature readiness and native direct negotiation via HTTPS.
