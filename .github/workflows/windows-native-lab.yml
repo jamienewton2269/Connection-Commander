@@ -3,6 +3,10 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - 'native/windows/**'
+      - 'commander/wireguard_nt.py'
+      - 'commander/tunnel_windows.py'
+      - 'commander/windows_guard.py'
       - 'tools/test_windows_adapter_live.py'
       - 'tools/test_windows_packets_live.py'
       - 'tools/test_windows_host_live.py'
