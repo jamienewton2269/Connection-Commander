@@ -20,10 +20,15 @@ PYTHONPATH=. "$python" -m tools.verify_native_ice --output-dir dist/native-ice
 # automatically detected LAN prefix to cover the actual bound test address.
 PYTHONPATH=. "$python" - <<'PY'
 import ipaddress
+import subprocess
 from commander.local_networks import detect
 from tools.verify_native_ice import find_bind_address
 prefixes=detect()
 test_address=ipaddress.ip_address(find_bind_address())
 print("Detected local prefixes:", prefixes)
-assert any(test_address in ipaddress.ip_network(prefix) for prefix in prefixes), "Native LAN prefix not detected"
+if not any(test_address in ipaddress.ip_network(prefix) for prefix in prefixes):
+    # Only a disposable lab VM: capture its native interface syntax for diagnosis.
+    print("Bound test address:", test_address, flush=True)
+    subprocess.run(["/sbin/ifconfig", "-a"], check=False, timeout=5)
+    raise AssertionError("Native LAN prefix not detected")
 PY

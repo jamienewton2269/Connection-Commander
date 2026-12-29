@@ -33,3 +33,5 @@ revision for arm64-v8a, armeabi-v7a and x86_64 (API 26 minimum), checks architec
 and 64-bit ELF load alignment, and archives the source/license/digests. No
 library is added to the APK yet. Successful compilation does not establish
 JNI, actual Android UDP connectivity, WireGuard or packet-gate integration.
+
+[Android gate APK/unit test build](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52502986123) passed. [Native ICE cross-build](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52503523421) passed for all three ABI targets, ELF checks and SHA-256 manifest. The native artifact has not been exercised on a phone/emulator or embedded in the APK. The older pinned NDK is for the experimental build; reassess supported toolchain before production release.
