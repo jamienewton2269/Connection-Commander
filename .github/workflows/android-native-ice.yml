@@ -5,12 +5,14 @@ on:
     paths:
       - '.github/workflows/android-native-ice.yml'
       - 'android/build-native-ice.sh'
+      - 'android/ice-smoke.c'
+      - 'android/run-ice-emulator.sh'
 permissions:
   contents: read
 jobs:
   cross-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,3 +41,32 @@ jobs:
           name: ConnectionCommander-Android-Native-ICE
           path: dist/android-native-ice/
           if-no-files-found: error
+  runtime:
+    needs: cross-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ConnectionCommander-Android-Native-ICE
+          path: dist/android-native-ice
+      - name: Verify compiled artifact
+        run: cd dist/android-native-ice && sha256sum -c SHA256SUMS
+      - name: Enable disposable runner KVM
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          fi
+      - name: Native Android UDP runtime
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          disable-animations: false
+          script: bash android/run-ice-emulator.sh

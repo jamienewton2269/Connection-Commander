@@ -28,6 +28,16 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
     test -f "$build/libjuice.so"
     mkdir "$output/$abi"
     cp -L "$build/libjuice.so" "$output/$abi/libjuice.so"
+    case "$abi" in
+        arm64-v8a) target=aarch64-linux-android26 ;;
+        armeabi-v7a) target=armv7a-linux-androideabi26 ;;
+        x86_64) target=x86_64-linux-android26 ;;
+    esac
+    "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/$target-clang" \
+        -std=c11 -Wall -Wextra -Werror -O2 -fPIE -pie \
+        -I"$tmp/source/include" android/ice-smoke.c \
+        -L"$output/$abi" -ljuice -Wl,-z,max-page-size=16384 \
+        -Wl,-z,common-page-size=16384 -o "$output/$abi/ice-smoke"
     "$readelf" -h -l -d -W "$output/$abi/libjuice.so" > "$output/$abi/ELF.txt"
     python3 - "$abi" "$output/$abi/ELF.txt" <<'PY'
 import pathlib, re, sys
