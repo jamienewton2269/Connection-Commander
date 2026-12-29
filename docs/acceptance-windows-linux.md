@@ -115,3 +115,5 @@ adapter removal before releasing WFP. This is stronger than a dead peer
 lifecycle test but is not independent Windows-to-Linux endpoint acceptance.
 Do not run on production Windows machines. Only a successful hosted lab run
 is evidence of packet filtering; a compiled fixture is not acceptance.
+
+2026-12-29: [disposable Windows viewer packet acceptance](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52426581230) passed both allowed/denied port swaps and native adapter/guard removal. The host-role companion fixture adds a temporary narrowly scoped OS firewall allow rule for the two lab listeners; it must still prove the native WFP guard denies the disallowed port, then remove that rule and the adapter. A successful separate host-role run is required; this fixture is not an off-site endpoint test.
