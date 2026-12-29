@@ -16,3 +16,5 @@ separate Android devices, real encryption, service scope enforcement, ARM64
 runtime compatibility, or a working Android tunnel. Those are separate gates.
 
 Host sanity check: the same fixture compiled with strict warnings and passed on Node C, using pinned endpoint-only libjuice; all 208 Python regressions passed. [Android cross-build and emulator workflow](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52506463090) has a successful cross-build; the Android runtime result is separate.
+
+**Verified run, 29 December 2026:** [API 35 x86_64 emulator acceptance](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52506463090) passed. The job verified the cross-built artifact manifest, loaded the Android native library, selected direct UDP candidates, exchanged exact 1200-byte synthetic datagrams in both directions and destroyed both agents. ARM64 and ARM32 remain cross-build only. This does not establish a JNI application integration or encrypted Android tunnel.

@@ -136,3 +136,5 @@ TCP traffic and scope enforcement in both directions, as well as abrupt
 caller termination cleanup; physical Windows-to-Linux acceptance remains. The official binary is
 not bundled, and the implementation must not be enabled on production
 endpoints until successful native Windows-to-Linux testing in a dedicated lab.
+
+Android native ICE: [API 35 x86_64 emulator direct UDP acceptance passed](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52506463090), with ARM64/ARM32 cross-builds. This is a standalone native fixture, not an integrated Android temporary tunnel. See [runtime acceptance](acceptance-android-native-ice.md).

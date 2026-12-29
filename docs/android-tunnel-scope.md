@@ -35,3 +35,5 @@ library is added to the APK yet. Successful compilation does not establish
 JNI, actual Android UDP connectivity, WireGuard or packet-gate integration.
 
 [Android gate APK/unit test build](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52502986123) passed. [Native ICE cross-build](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52503523421) passed for all three ABI targets, ELF checks and SHA-256 manifest. The native artifact has not been exercised on a phone/emulator or embedded in the APK. The older pinned NDK is for the experimental build; reassess supported toolchain before production release.
+
+[Native Android emulator runtime](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52506463090) now passed real local endpoint-only UDP exchange using the Android library. See [runtime acceptance](acceptance-android-native-ice.md). The packet gate remains separately unit tested and has not yet been wired into a VPN or encryption engine.
