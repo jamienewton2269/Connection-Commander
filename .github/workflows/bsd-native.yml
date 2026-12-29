@@ -1,0 +1,48 @@
+name: FreeBSD direct native acceptance
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/bsd-native.yml'
+      - 'docs/acceptance-freebsd.md'
+permissions:
+  contents: read
+jobs:
+  freebsd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Pinned public VM action; no project secrets, inbound port mappings,
+      # remote VNC debug, host mounts or application traffic relay.
+      - name: Run in disposable FreeBSD VM
+        uses: vmactions/freebsd-vm@6039daf7922cbb2e6f15e364505b13e777a06c45
+        with:
+          release: "14.4"
+          arch: x86_64
+          mem: 4096
+          cpu: 2
+          sync: rsync
+          copyback: true
+          debug-on-error: false
+          prepare: |
+            pkg install -y python312 cmake git openssl
+          run: |
+            set -eu
+            freebsd-version
+            uname -m
+            python3.12 --version
+            python3.12 -m unittest discover -s tests -v
+            mkdir -p dist
+            python3.12 tools/build_portable.py dist/ConnectionCommander.pyz
+            python3.12 -I dist/ConnectionCommander.pyz --help
+            PYTHONPATH=. python3.12 tools/test-test-environment.py --cli-archive dist/ConnectionCommander.pyz
+            PYTHONPATH=. python3.12 -m tools.verify_native_ice --output-dir dist/native-ice
+            PYTHONPATH=. python3.12 -c 'from commander.local_networks import detect; print("FreeBSD detected local prefixes:",detect())'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConnectionCommander-FreeBSD-Native-ICE
+          path: dist/native-ice/
+          if-no-files-found: error
