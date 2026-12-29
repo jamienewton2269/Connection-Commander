@@ -174,7 +174,8 @@ def worker(args):
     config = {"server": args.origin, "identity": args.role, "token": args.role}
     scope = TunnelScope(own, peer, 49000, "viewer" if args.role == "a" else "host")
     backend = SupervisedLinuxTunnel(WG_PORT)
-    with Agent(args.library, args.bind, PUBLIC, STUN_PORT, local_port=ICE_PORT) as agent, TunnelLease(backend, agent, scope) as lease:
+    stun_host = PUBLIC if ':' not in args.bind else None
+    with Agent(args.library, args.bind, stun_host, STUN_PORT, local_port=ICE_PORT) as agent, TunnelLease(backend, agent, scope) as lease:
         agent.lib.juice_set_log_level(2)
         def trace_rpc(origin, identity, token, path, body, timeout=3):
             if body.get("kind") == "candidate":
@@ -196,6 +197,9 @@ def worker(args):
             raise AssertionError("Unexpected direct route under restrictive model")
         assert path["mode"] == "direct_udp"
         assert path["remote"]["address"] == args.remote_public, path
+        if ":" in args.bind:
+            assert path["local"]["address"] == args.bind, path
+            assert path["local"]["kind"] == path["remote"]["kind"] == "host", path
         print("ICE direct pair:", path["remote"]["address"],
               path["remote"]["kind"], flush=True)
 
@@ -216,6 +220,7 @@ def worker(args):
     # Verify teardown while the test namespace still exists.
     assert backend.name not in [x["ifname"] for x in json.loads(run(IP, "-j", "link", "show"))]
     assert backend.name not in run(NFT, "list", "tables")
+    assert all(r.get("dev") != backend.name for r in json.loads(run(IP, "-j", "route", "show", "table", "all")))
     print("PASS: tunnel interface, route and firewall table removed", flush=True)
 
 
