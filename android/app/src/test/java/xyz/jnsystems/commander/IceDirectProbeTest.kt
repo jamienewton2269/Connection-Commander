@@ -52,6 +52,11 @@ class IceDirectProbeTest {
         assertTrue(IceDirectProbe.run(p,s,session,{true},true,1000,{tick},{tick+=100}))
         assertTrue(p.gatheredBeforeDescription); assertTrue(p.closed)
     }
+    @Test fun rejectsPeerDoneWithoutCandidate() {
+        val p=Peer()
+        fails { run(p,Signal(listOf(normal()[0], normal()[2]))) }
+        assertTrue(p.closed)
+    }
     @Test fun timeoutCloses() {
         val peer=Peer(); fails { run(peer,Signal(emptyList())) }; assertTrue(peer.closed)
     }

@@ -127,16 +127,22 @@ internal object IceDirectProbe {
         validateSession(session)
         require(timeoutMs in 1..60000)
         val start = now()
-        fun guard() {
-            check(stillAuthorized() && !Thread.currentThread().isInterrupted) { "ICE probe cancelled" }
-            check(now() - start < timeoutMs) { "ICE probe timed out (state ${runCatching { peer.state() }.getOrDefault(-1)})" }
-        }
         var sent = 0
         var offset = 0
         var localDone = false
         var remoteDone = false
         var remoteDescription = false
         var gatherStarted = false
+        var localCandidates = 0
+        var remoteCandidates = 0
+        fun guard() {
+            check(stillAuthorized() && !Thread.currentThread().isInterrupted) { "ICE probe cancelled" }
+            check(now() - start < timeoutMs) {
+                "ICE probe timed out (state ${runCatching { peer.state() }.getOrDefault(-1)}, " +
+                    "candidate counts $localCandidates/$remoteCandidates, done $localDone/$remoteDone, " +
+                    "sent/received $sent/$offset)"
+            }
+        }
         fun gather() { guard(); check(!gatherStarted); peer.gather(); gatherStarted = true }
         fun publish(message: IceProbeMessage) {
             guard(); check(sent < 40)
@@ -163,10 +169,11 @@ internal object IceDirectProbe {
                     }
                     "candidate" -> {
                         check(remoteDescription && !remoteDone)
-                        peer.candidate(requireNotNull(message.value))
+                        peer.candidate(requireNotNull(message.value)); remoteCandidates++
                     }
                     "done" -> {
                         check(remoteDescription && !remoteDone)
+                        check(remoteCandidates > 0) { "Peer provided no direct candidate" }
                         peer.remoteDone(); remoteDone = true
                     }
                     else -> error("Unsupported ICE probe message")
@@ -178,10 +185,11 @@ internal object IceDirectProbe {
                 when (val event = peer.poll() ?: break) {
                     is NativeIceAgent.Event.Candidate -> {
                         check(gatherStarted && !localDone)
-                        publish(IceProbeMessage("candidate", event.value))
+                        publish(IceProbeMessage("candidate", event.value)); localCandidates++
                     }
                     NativeIceAgent.Event.Done -> {
                         check(gatherStarted && !localDone)
+                        check(localCandidates > 0) { "No local direct candidate" }
                         publish(IceProbeMessage("done", null)); localDone = true
                     }
                     is NativeIceAgent.Event.State -> check(event.value != 5) { "No direct route" }

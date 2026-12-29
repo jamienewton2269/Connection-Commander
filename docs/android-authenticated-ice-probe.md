@@ -8,3 +8,9 @@ The first two-agent probe timed out at the nomination gate. The adapter now
 selects libjuice's initial controlling/controlled roles through deterministic
 ordering: the session initiator gathers before remote SDP, the responder only
 after receiving SDP. Both completion and direct-pair validation remain required.
+
+The next emulator test still timed out in CONNECTING. The native role order
+was independently reproduced on Linux with both peers reaching COMPLETED.
+Diagnostic output now reports only state, message kinds and counts (never
+SDP, addresses or credentials), collects both worker failures and fails
+immediately when an endpoint declares gathering complete with no direct candidate.

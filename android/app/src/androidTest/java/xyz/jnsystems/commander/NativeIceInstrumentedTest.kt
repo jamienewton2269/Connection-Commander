@@ -87,7 +87,19 @@ class NativeIceInstrumentedTest {
             val results = (0..1).map { side ->
                 workers.submit<Boolean> { IceDirectProbe.run(NativeIceAgent(address), signal(side), session, {true}, initiator = side == 0) }
             }
-            results.forEach { assertTrue(it.get(30, java.util.concurrent.TimeUnit.SECONDS)) }
+            // Await both peers even if one fails, so the first timeout cannot
+            // conceal the other peer's actual error. Never log SDP or keys.
+            val failures = mutableListOf<String>()
+            results.forEachIndexed { side, future ->
+                try { assertTrue(future.get(30, java.util.concurrent.TimeUnit.SECONDS)) }
+                catch (e: Exception) {
+                    val cause = e.cause ?: e
+                    failures.add("side=$side ${cause.javaClass.simpleName}: ${cause.message}; " +
+                        "location=${cause.stackTrace.firstOrNull()}")
+                }
+            }
+            val transcript = synchronized(lock) { messages.map { stream -> stream.map { it.kind } } }
+            assertTrue("Probe outcomes: $failures; message kinds: $transcript", failures.isEmpty())
             synchronized(lock) {
                 messages.forEach { stream ->
                     assertEquals("description", stream.first().kind)
