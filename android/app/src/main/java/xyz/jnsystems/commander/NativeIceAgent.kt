@@ -46,11 +46,11 @@ internal class NativeIceAgent(bindAddress: String? = null) : IceProbePeer {
         return nativeDescription(opened()).also { NativeIcePolicy.description(it) }
     }
     @Synchronized override fun remoteDescription(value:String) {
-        check(!remoteSet && !gathering)
+        check(!remoteSet)
         NativeIcePolicy.description(value)
         command(3,value); remoteSet=true
     }
-    @Synchronized override fun gather() { check(remoteSet && !gathering); command(1); gathering=true }
+    @Synchronized override fun gather() { check(!gathering); command(1); gathering=true }
     @Synchronized override fun candidate(value:String) { check(remoteSet); NativeIcePolicy.candidate(value); command(4,value) }
     @Synchronized override fun remoteDone() { check(remoteSet); command(2) }
     @Synchronized override fun state():Int = nativeState(opened())

@@ -85,7 +85,7 @@ class NativeIceInstrumentedTest {
         val workers = java.util.concurrent.Executors.newFixedThreadPool(2)
         try {
             val results = (0..1).map { side ->
-                workers.submit<Boolean> { IceDirectProbe.run(NativeIceAgent(address), signal(side), session, {true}) }
+                workers.submit<Boolean> { IceDirectProbe.run(NativeIceAgent(address), signal(side), session, {true}, initiator = side == 0) }
             }
             results.forEach { assertTrue(it.get(30, java.util.concurrent.TimeUnit.SECONDS)) }
             synchronized(lock) {

@@ -121,7 +121,7 @@ private fun validateSession(session: String) {
  */
 internal object IceDirectProbe {
     fun run(peer: IceProbePeer, signal: IceProbeSignal, session: String,
-            stillAuthorized: () -> Boolean, timeoutMs: Long = 25000,
+            stillAuthorized: () -> Boolean, initiator: Boolean, timeoutMs: Long = 25000,
             now: () -> Long = { System.nanoTime() / 1000000 },
             pause: () -> Unit = { Thread.sleep(100) }): Boolean = peer.use {
         validateSession(session)
@@ -129,13 +129,15 @@ internal object IceDirectProbe {
         val start = now()
         fun guard() {
             check(stillAuthorized() && !Thread.currentThread().isInterrupted) { "ICE probe cancelled" }
-            check(now() - start < timeoutMs) { "ICE probe timed out" }
+            check(now() - start < timeoutMs) { "ICE probe timed out (state ${runCatching { peer.state() }.getOrDefault(-1)})" }
         }
         var sent = 0
         var offset = 0
         var localDone = false
         var remoteDone = false
         var remoteDescription = false
+        var gatherStarted = false
+        fun gather() { guard(); check(!gatherStarted); peer.gather(); gatherStarted = true }
         fun publish(message: IceProbeMessage) {
             guard(); check(sent < 40)
             signal.publish(session, message); sent++
@@ -143,6 +145,9 @@ internal object IceDirectProbe {
         }
         guard()
         publish(IceProbeMessage("description", peer.description()))
+        // libjuice assumes controlling when gathering precedes remote SDP,
+        // and controlled when remote SDP comes first. Use the session role.
+        if (initiator) gather()
         while (true) {
             guard()
             val messages = signal.poll(session, offset)
@@ -154,7 +159,7 @@ internal object IceDirectProbe {
                         check(!remoteDescription && !remoteDone)
                         peer.remoteDescription(requireNotNull(message.value))
                         remoteDescription = true
-                        peer.gather()
+                        if (!initiator) gather()
                     }
                     "candidate" -> {
                         check(remoteDescription && !remoteDone)
@@ -172,11 +177,11 @@ internal object IceDirectProbe {
                 guard()
                 when (val event = peer.poll() ?: break) {
                     is NativeIceAgent.Event.Candidate -> {
-                        check(remoteDescription && !localDone)
+                        check(gatherStarted && !localDone)
                         publish(IceProbeMessage("candidate", event.value))
                     }
                     NativeIceAgent.Event.Done -> {
-                        check(remoteDescription && !localDone)
+                        check(gatherStarted && !localDone)
                         publish(IceProbeMessage("done", null)); localDone = true
                     }
                     is NativeIceAgent.Event.State -> check(event.value != 5) { "No direct route" }

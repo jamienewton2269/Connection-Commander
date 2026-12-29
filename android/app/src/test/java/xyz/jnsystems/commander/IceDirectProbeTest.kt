@@ -12,13 +12,14 @@ class IceDirectProbeTest {
         var closed = false
         var gotDescription = false
         var gathered = false
+        var gatheredBeforeDescription = false
         var remoteFinished = false
         var candidates = 0
         var selected = candidate
         val events = ArrayDeque<NativeIceAgent.Event>()
         override fun description() = this@IceDirectProbeTest.description
         override fun remoteDescription(value:String) { check(!gotDescription); gotDescription = true }
-        override fun gather() { check(gotDescription); gathered = true
+        override fun gather() { check(!gathered); gatheredBeforeDescription = !gotDescription; gathered = true
             events.add(NativeIceAgent.Event.Candidate(candidate)); events.add(NativeIceAgent.Event.Done) }
         override fun candidate(value:String) { check(gathered); candidates++ }
         override fun remoteDone() { remoteFinished = true }
@@ -36,7 +37,7 @@ class IceDirectProbeTest {
     private fun normal() = listOf(IceProbeMessage("description",description), IceProbeMessage("candidate",candidate), IceProbeMessage("done",null))
     private fun run(peer:Peer, signal:Signal, authorized:()->Boolean = {true}):Boolean {
         var tick=0L
-        return IceDirectProbe.run(peer,signal,session,authorized, 1000, {tick}, {tick+=100})
+        return IceDirectProbe.run(peer,signal,session,authorized, false, 1000, {tick}, {tick+=100})
     }
     private fun fails(block:()->Unit) { try { block(); fail("Probe accepted invalid state") } catch (_:IllegalStateException) {} }
     @Test fun completesAndClosesWithoutPayload() {
@@ -45,6 +46,11 @@ class IceDirectProbeTest {
         assertTrue(peer.closed); assertEquals(1,peer.candidates)
         assertEquals(listOf("description","candidate","done"),signal.posted.map{it.kind})
         assertEquals(listOf(0,1,2),signal.offsets)
+    }
+    @Test fun initiatorGathersBeforeRemoteDescription() {
+        val p=Peer(); val s=Signal(normal()); var tick=0L
+        assertTrue(IceDirectProbe.run(p,s,session,{true},true,1000,{tick},{tick+=100}))
+        assertTrue(p.gatheredBeforeDescription); assertTrue(p.closed)
     }
     @Test fun timeoutCloses() {
         val peer=Peer(); fails { run(peer,Signal(emptyList())) }; assertTrue(peer.closed)
