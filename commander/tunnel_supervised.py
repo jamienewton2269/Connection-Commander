@@ -139,3 +139,10 @@ class SupervisedEndpoint:
         if self._connection is not None:
             self._request("close")
         self._finish()
+
+def runtime_probe(connection):
+    """Harmless spawned-process check for packaged executables (no native IO)."""
+    try:
+        connection.send("commander-owner-v1")
+    finally:
+        connection.close()

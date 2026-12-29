@@ -9,6 +9,7 @@ on:
       - 'tools/test_windows_guard.py'
       - 'tools/test_windows_network.py'
       - 'tools/prepare_windows_sdk.ps1'
+      - 'docs/owner-package.md'
       - '.github/workflows/windows.yml'
 permissions:
   contents: read
@@ -54,4 +55,20 @@ jobs:
           path: |
             dist/ConnectionCommander.exe
             dist/ConnectionCommanderDashboard.exe
+          if-no-files-found: error
+      - name: Build and verify separate packaged native owner
+        run: |
+          python -m PyInstaller --clean --noconfirm --onefile --console --name ConnectionCommanderOwner --paths . commander/service_session.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & dist/ConnectionCommanderOwner.exe --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & dist/ConnectionCommanderOwner.exe --check-runtime
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path dist/owner-package | Out-Null
+          Copy-Item dist/ConnectionCommanderOwner.exe,build/windows-guard/Release/commander_guard.dll,tools/prepare_windows_sdk.ps1,docs/owner-package.md dist/owner-package/
+          Get-ChildItem dist/owner-package -File | Sort-Object Name | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } | Set-Content -Encoding ascii dist/owner-package/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConnectionCommander-Windows-Owner
+          path: dist/owner-package/
           if-no-files-found: error

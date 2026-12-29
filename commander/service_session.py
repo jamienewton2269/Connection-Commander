@@ -48,7 +48,31 @@ def backend_for(args):
         return SupervisedLinuxTunnel(args.wireguard_port)
     raise RuntimeError("Native temporary tunnel backend unavailable")
 
+def check_runtime():
+    """Verify a packaged owner can spawn its worker before touching networking."""
+    import multiprocessing
+    from commander.tunnel_supervised import runtime_probe
+    ctx=multiprocessing.get_context("spawn")
+    parent,child=ctx.Pipe(duplex=False)
+    proc=ctx.Process(target=runtime_probe,args=(child,))
+    try:
+        proc.start()
+        child.close()
+        if not parent.poll(10) or parent.recv()!="commander-owner-v1":
+            raise RuntimeError("Owner runtime spawn failed")
+        proc.join(10)
+        if proc.exitcode!=0: raise RuntimeError("Owner runtime worker failed")
+        print(json.dumps({"runtime":"ok","owner_spawn":True}),flush=True)
+    finally:
+        parent.close()
+        child.close()
+        if proc.pid is not None:
+            if proc.is_alive():proc.terminate();proc.join(3)
+            proc.close()
+
 def main():
+    if sys.argv[1:]==["--check-runtime"]:
+        return check_runtime()
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--acknowledge-experimental-owner",required=True,action="store_true")
     for name in ("config","peer","local","remote","library"):
@@ -97,4 +121,6 @@ def main():
         print(json.dumps({"event":"closed","teardown":True}),flush=True)
 
 if __name__=="__main__":
+    import multiprocessing
+    multiprocessing.freeze_support()
     main()
