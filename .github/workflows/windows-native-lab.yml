@@ -6,6 +6,9 @@ on:
       - 'tools/test_windows_adapter_live.py'
       - 'tools/test_windows_packets_live.py'
       - 'tools/test_windows_host_live.py'
+      - 'tools/test_windows_owner_crash.py'
+      - 'commander/tunnel_supervised.py'
+      - 'commander/tunnel_windows_supervised.py'
       - 'tools/wireguard_lab_peer.go'
       - '.github/workflows/windows-native-lab.yml'
 permissions:
@@ -47,3 +50,5 @@ jobs:
         run: python -m tools.test_windows_packets_live --disposable-windows-lab --sdk build/sdk-stage/wireguard.dll --helper build/native-lab/Release/commander_guard.dll --peer build/wireguard-lab-peer.exe
       - name: Real Windows host inbound TCP and native scope denial
         run: python -m tools.test_windows_host_live --disposable-windows-lab --sdk build/sdk-stage/wireguard.dll --helper build/native-lab/Release/commander_guard.dll --peer build/wireguard-lab-peer.exe
+      - name: Verify abrupt Windows caller termination and native owner cleanup
+        run: python -m tools.test_windows_owner_crash --disposable-windows-lab --sdk build/sdk-stage/wireguard.dll --helper build/native-lab/Release/commander_guard.dll

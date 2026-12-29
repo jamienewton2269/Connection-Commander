@@ -34,3 +34,5 @@ COMMANDER_LAB_PARENT_NETNS="$(readlink /proc/self/ns/net)" PYTHONPATH=. \\
   unshare --map-root-user --map-auto --propagation private -mn \\
   python3 -m tools.test_ssh_service_lab /path/to/libjuice.so
 ```
+
+The Windows experimental service-session owner now uses a separate spawned native owner, as Linux does. The owner alone holds WireGuardNT adapter, keys and dynamic WFP guard. A killed caller closes the private IPC connection; the surviving owner tears down the adapter before releasing its guard. If native removal repeatedly fails, the Windows owner retains the guard and keeps retrying instead of deliberately exiting and discarding dynamic filtering. The caller reports unconfirmed cleanup. A simultaneous owner/caller termination or OS failure is not guaranteed safe; production service supervision and independent crash recovery remain acceptance requirements. The disposable native Windows workflow tests abrupt caller termination against a real native interface; only its successful result is evidence of that failure mode. Linux regression and full OpenSSH lab were re-run after factoring the common supervisor.

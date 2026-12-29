@@ -44,11 +44,11 @@ def main():
     if not library.is_absolute() or not library.is_file():
         p.error("Supply an absolute trusted library path")
     if sys.platform == "win32":
-        from commander.tunnel_windows import native_windows_tunnel
+        from commander.tunnel_windows_supervised import SupervisedWindowsTunnel
         values = (args.wireguard_dll, args.wireguard_sha256, args.wg_exe, args.helper_dll)
         if not all(values):
             p.error("Windows needs the trusted WireGuardNT 1.1 DLL, its SHA256, wg.exe and helper DLL")
-        backend = native_windows_tunnel(args.wireguard_port, *values)
+        backend = SupervisedWindowsTunnel(args.wireguard_port, *values)
     elif sys.platform.startswith("linux"):
         from commander.tunnel_linux_supervised import SupervisedLinuxTunnel
         backend = SupervisedLinuxTunnel(args.wireguard_port)
