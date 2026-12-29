@@ -8,11 +8,11 @@ server-side session relay or mandatory permanent VPN.
 
 | Platform | Directory and native viewer | Host role | Temporary direct tunnel |
 | --- | --- | --- | --- |
-| Windows x64/ARM64 | Desktop UI; RDP, SSH, VNC, RU when installed | Report configured services | Native WireGuardNT 1.1 adapter/guard lifecycle passed on disposable Windows CI; packet acceptance pending |
+| Windows x64/ARM64 | Desktop UI; RDP, SSH, VNC, RU when installed | Report configured services | Native WireGuardNT 1.1 adapter, real inbound/outbound encrypted TCP, scoped denial and caller crash passed on disposable Windows CI; physical cross-platform pending |
 | Linux x64/ARM64 | Python agent/desktop UI; SSH, FreeRDP, VNC | Report configured services | Scoped supervised Linux lease; isolated packet and caller-crash acceptance; simultaneous owner failure recovery pending |
 | macOS Intel/Apple Silicon | Python agent; native launcher profiles; shared SwiftUI directory library | SSH or Screen Sharing/VNC when explicitly enabled | Signed macOS Network Extension or supported local adapter pending |
-| iOS and iPadOS | Shared Swift directory/Keychain/SwiftUI library; native app handoff pending | App-scoped capabilities only; system-wide unattended host is not promised | Signed packet tunnel extension, user consent and physical testing pending |
-| Android | Android directory pilot on physical hardware; viewer handoff pending | App-scoped permitted services; no root requirement | Android VpnService integration and user consent pending |
+| iOS and iPadOS | Shared Swift directory/Keychain/SwiftUI library; direct native URL/clipboard handoff candidate | App-scoped capabilities only; system-wide unattended host is not promised | Signed packet tunnel extension, user consent and physical testing pending |
+| Android | Android directory pilot on physical hardware; 0.3.0 native viewer handoff built, physical acceptance pending | App-scoped permitted services; no root requirement | Android VpnService integration and user consent pending |
 | FreeBSD, OpenBSD, NetBSD, DragonFly BSD | Python agent and SSH/FreeRDP/VNC launcher profiles when installed | Report configured services | OS-specific WireGuard/tun integration and service lifecycle pending |
 | ChromeOS | Android or Linux environment where supported | Environment-specific, no assumed system-wide host | Acceptance pending |
 | Other Apple platforms (tvOS, watchOS, visionOS) | Evaluate companion or viewer capabilities if useful | Subject to OS restrictions | No unsupported host claims |
@@ -61,7 +61,7 @@ The Windows native scope guard under native/windows uses a dynamic,
 transactional Windows Filtering Platform session with block-only rules for
 a dedicated adapter. The corresponding Python binding validates the scope
 and handles the guard lifetime. It is an experimental component: compile
-and invalid-adapter checks do not test native packet filtering. The WindowsTunnel lifecycle orchestrator now implements the tested ordering
+and invalid-adapter checks alone do not test native packet filtering; subsequent disposable Windows packet and caller-crash tests passed. The WindowsTunnel lifecycle orchestrator now implements the tested ordering
 through a driver contract; an experimental concrete WireGuardNT 1.1 driver is now available. It must create an initially down adapter, install the guard
 before enabling the adapter, remove its routes and interface before releasing
 the guard, and prove that approved traffic works and unrelated traffic is
@@ -78,8 +78,14 @@ The Swift package under `apple/` includes validated configurable HTTPS
 origins, manual one-time enrollment, origin-bound credentials, Keychain storage,
 and a reusable SwiftUI discovery screen. It builds as a library for macOS 13+
 and iOS/iPadOS 16+. The library does not yet constitute a signed, installable
-application. A signed app target, camera QR support, native viewer handoff,
-local network permissions as required, and physical device testing remain.
+application. A signed app target, camera QR support, local network permissions as required,
+and physical device testing remain. The candidate library now performs a
+fresh authenticated lookup, numeric local Ethernet/Wi-Fi or global IP
+ranking, bounded Network.framework TCP probe, and native URI/explicit
+clipboard handoff. RU has no assumed URL scheme. The selected client
+retains its own authentication, and no relay is attempted. The embedding
+app must declare the appropriate local-network usage description on iOS
+and iPadOS. Compilation and tests are not physical viewer login evidence.
 macOS Data Protection Keychain use also requires the appropriate signed app
 configuration. No keychain access is assumed in an unsigned unit test.
 
@@ -120,7 +126,8 @@ It checks route conflicts and confirms adapter removal before dropping the
 WFP guard. No driver package is automatically downloaded or installed.
 The Windows CI additionally compiles a static ABI check against upstream
 WireGuardNT 1.1 source revision fef7bc4377a4f49ffa7c30841b48808fda578cad
-and verifies the header SHA256. Mocked lifecycle and ABI layout tests plus native invalid-argument smoke
-tests are not real WireGuardNT packet acceptance. The official binary is
+and verifies the header SHA256. The separate disposable Windows native lab has verified real encrypted
+TCP traffic and scope enforcement in both directions, as well as abrupt
+caller termination cleanup; physical Windows-to-Linux acceptance remains. The official binary is
 not bundled, and the implementation must not be enabled on production
 endpoints until successful native Windows-to-Linux testing in a dedicated lab.

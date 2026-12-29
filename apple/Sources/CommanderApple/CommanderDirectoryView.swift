@@ -1,13 +1,21 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// Shared macOS, iPhone and iPad enrollment/discovery screen.
-/// Embed in a signed application target; native viewer launch is a separate layer.
+/// Embed in a signed application target with local network permission as needed.
 public struct CommanderDirectoryView: View {
     @State private var server = ""
     @State private var invitation = ""
     @State private var target = ""
     @State private var credentials: DeviceCredentials?
     @State private var record: DeviceRecord?
+    @State private var endpoint: DirectEndpoint?
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var phase
     @State private var remember = true
     @State private var busy = false
     @State private var status = "Enter your directory and invitation"
@@ -25,7 +33,7 @@ public struct CommanderDirectoryView: View {
                     Button("Forget credentials / change server", role: .destructive) {
                         do {
                             try store.clear()
-                            self.credentials = nil; record = nil; invitation = ""
+                            self.credentials = nil; record = nil; endpoint = nil; invitation = ""
                             status = "Credentials removed"
                         } catch { status = "Unable to clear the saved credentials" }
                     }.disabled(busy)
@@ -36,7 +44,7 @@ public struct CommanderDirectoryView: View {
                 }
             }
             Section("Discover a device") {
-                TextField("Remote device identity", text: $target)
+                TextField("Remote device identity", text: $target).disabled(busy)
                 Button("Discover") { discover() }.disabled(busy || credentials == nil)
                 if let record {
                     Text(record.name)
@@ -44,8 +52,13 @@ public struct CommanderDirectoryView: View {
                     ForEach(record.addresses, id: \.self) { address in
                         Text(verbatim: address).textSelection(.enabled)
                     }
-                    ForEach(record.services.keys.sorted(), id: \.self) { key in
-                        Text(verbatim: key.uppercased() + " " + String(record.services[key] ?? 0))
+                    ForEach(NativeService.allCases.filter { record.services[$0.rawValue] != nil }, id: \.self) { service in
+                        Button("Connect " + service.rawValue.uppercased()) { connect(service, record.identity) }
+                            .disabled(busy || !record.online || credentials?.identity == record.identity)
+                    }
+                    if let endpoint {
+                        Text(verbatim: endpoint.hostPort).textSelection(.enabled)
+                        Button("Copy direct endpoint") { copyEndpoint(endpoint) }
                     }
                 }
             }
@@ -86,7 +99,7 @@ public struct CommanderDirectoryView: View {
     private func discover() {
         guard let credentials else { return }
         let identity = target.trimmingCharacters(in: .whitespacesAndNewlines)
-        record = nil; busy = true
+        record = nil; endpoint = nil; busy = true
         Task { @MainActor in
             defer { busy = false }
             do {
@@ -97,5 +110,44 @@ public struct CommanderDirectoryView: View {
                 status = "Discovery failed. Check the device identity and directory."
             }
         }
+    }
+
+    private func connect(_ service: NativeService, _ identity: String) {
+        guard let credentials, identity != credentials.identity,
+              target.trimmingCharacters(in:.whitespacesAndNewlines)==identity else {
+            status="Discover the selected device again"; return
+        }
+        endpoint=nil; busy=true; status="Checking direct route…"
+        Task { @MainActor in
+            defer { busy=false }
+            do {
+                let current=try await DirectoryClient(origin:credentials.origin)
+                    .lookup(identity:identity,credentials:credentials)
+                record=current
+                let direct=try await DirectRouteResolver.resolve(record:current,target:identity,service:service)
+                guard self.credentials==credentials,
+                      target.trimmingCharacters(in:.whitespacesAndNewlines)==identity else { return }
+                endpoint=direct
+                status="Direct TCP service reachable. The client handles authentication."
+                guard phase == .active, let url=direct.url else { return }
+                openURL(url) { accepted in
+                    if !accepted {
+                        Task { @MainActor in status="No matching native handler. Copy the direct endpoint." }
+                    }
+                }
+            } catch {
+                status="No reachable direct service. No relay attempted."
+            }
+        }
+    }
+
+    private func copyEndpoint(_ endpoint: DirectEndpoint) {
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(endpoint.hostPort,forType:.string)
+        #else
+        UIPasteboard.general.string=endpoint.hostPort
+        #endif
+        status="Direct endpoint copied. Use your chosen client's direct connection."
     }
 }
