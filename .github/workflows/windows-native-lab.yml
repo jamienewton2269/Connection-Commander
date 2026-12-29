@@ -4,13 +4,15 @@ on:
   push:
     paths:
       - 'tools/test_windows_adapter_live.py'
+      - 'tools/test_windows_packets_live.py'
+      - 'tools/wireguard_lab_peer.go'
       - '.github/workflows/windows-native-lab.yml'
 permissions:
   contents: read
 jobs:
   native-lab:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,3 +26,21 @@ jobs:
           & ./tools/prepare_windows_sdk.ps1 -OutputDirectory (Join-Path $PWD "build/sdk-stage") -Architecture amd64
       - name: Exercise native adapter on disposable runner only
         run: python -m tools.test_windows_adapter_live --disposable-windows-lab --sdk build/sdk-stage/wireguard.dll --helper build/native-lab/Release/commander_guard.dll
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.12'
+          cache: false
+      - name: Build pinned upstream WireGuard userspace loopback peer
+        run: |
+          git -c core.autocrlf=false clone --quiet --depth 1 --branch 0.0.20250522 https://github.com/WireGuard/wireguard-go.git build/wireguard-go
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((git -C build/wireguard-go rev-parse HEAD) -ne "f333402bd9cbe0f3eeb02507bd14e23d7d639280") { throw "Upstream source revision mismatch" }
+          if ((Get-FileHash build/wireguard-go/go.sum -Algorithm SHA256).Hash.ToLowerInvariant() -ne "1aa8ba6a11e01ea4554607a7dd5402132b6912e6d4704474986d3044cef1ff69") { throw "Dependency checksum mismatch" }
+          New-Item -ItemType Directory -Force build/wireguard-go/cmd/commander-lab | Out-Null
+          Copy-Item tools/wireguard_lab_peer.go build/wireguard-go/cmd/commander-lab/main.go
+          Push-Location build/wireguard-go
+          go build -mod=readonly -trimpath -o ../wireguard-lab-peer.exe ./cmd/commander-lab
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+      - name: Real Windows encrypted TCP and native scope denial
+        run: python -m tools.test_windows_packets_live --disposable-windows-lab --sdk build/sdk-stage/wireguard.dll --helper build/native-lab/Release/commander_guard.dll --peer build/wireguard-lab-peer.exe

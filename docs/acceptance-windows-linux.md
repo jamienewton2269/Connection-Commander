@@ -100,3 +100,18 @@ Physical Windows testing remains pending. The existing authenticated SSH
 route to a physical Windows endpoint was unavailable, so no live endpoint
 or Fasthost configuration was changed. Use the explicit two-endpoint lab
 procedure above when a disposable Windows endpoint is available.
+
+## Disposable Windows encrypted packet fixture
+
+The native-lab workflow can additionally build a pinned official wireguard-go
+userspace TCP peer using Go 1.23.12. The peer is a test fixture, not a new
+service: its UDP socket binds exclusively to 127.0.0.1, uses the public
+RFC7748 test vectors, starts both TCP listeners in the userspace network
+stack and exits when the driver fixture closes stdin (60-second watchdog).
+The Windows fixture activates one native adapter for each scope, performs a
+real cryptographic challenge against the allowed port, rejects a connection
+to the other live port, then repeats with the scope swapped. It verifies
+adapter removal before releasing WFP. This is stronger than a dead peer
+lifecycle test but is not independent Windows-to-Linux endpoint acceptance.
+Do not run on production Windows machines. Only a successful hosted lab run
+is evidence of packet filtering; a compiled fixture is not acceptance.
