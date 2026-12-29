@@ -69,6 +69,38 @@ class NativeIceInstrumentedTest {
         }
     }
 
+    @Test fun negotiatedProbeClosesBothNativePeers() {
+        val address = labAddress()
+        val session = "a".repeat(32)
+        val lock = Any()
+        val messages = listOf(mutableListOf<IceProbeMessage>(), mutableListOf<IceProbeMessage>())
+        fun signal(side: Int) = object : IceProbeSignal {
+            override fun publish(session: String, message: IceProbeMessage) = synchronized(lock) {
+                check(messages[side].size < 40); messages[side].add(message); Unit
+            }
+            override fun poll(session: String, offset: Int): List<IceProbeMessage> = synchronized(lock) {
+                messages[1-side].drop(offset)
+            }
+        }
+        val workers = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            val results = (0..1).map { side ->
+                workers.submit<Boolean> { IceDirectProbe.run(NativeIceAgent(address), signal(side), session, {true}) }
+            }
+            results.forEach { assertTrue(it.get(30, java.util.concurrent.TimeUnit.SECONDS)) }
+            synchronized(lock) {
+                messages.forEach { stream ->
+                    assertEquals("description", stream.first().kind)
+                    assertEquals("done", stream.last().kind)
+                    assertTrue(stream.any { it.kind == "candidate" })
+                }
+            }
+        } finally {
+            workers.shutdownNow()
+            assertTrue(workers.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS))
+        }
+    }
+
     @Test fun rejectsNonDirectAndMalformedInputs() {
         NativeIcePolicy.description("a=ice-ufrag:abcd\r\na=ice-pwd:abcdefghijklmnopqrstuv\r\na=ice-options:ice2 trickle\r\n")
         NativeIceAgent().use { a ->

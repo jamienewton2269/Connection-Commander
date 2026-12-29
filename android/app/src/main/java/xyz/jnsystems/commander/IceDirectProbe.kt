@@ -1,0 +1,199 @@
+package xyz.jnsystems.commander
+
+import java.io.Closeable
+import java.io.IOException
+import java.net.URI
+import javax.net.ssl.HttpsURLConnection
+import org.json.JSONObject
+
+/** Only the three ICE probe message types; absolutely no payload forwarding. */
+internal data class IceProbeMessage(val kind: String, val value: String?) {
+    init {
+        when (kind) {
+            "description" -> NativeIcePolicy.description(requireNotNull(value))
+            "candidate" -> NativeIcePolicy.candidate(requireNotNull(value))
+            "done" -> require(value == null)
+            else -> throw IllegalArgumentException("Unsupported ICE probe message")
+        }
+    }
+}
+
+internal interface IceProbeSignal {
+    fun publish(session: String, message: IceProbeMessage)
+    fun poll(session: String, offset: Int): List<IceProbeMessage>
+}
+
+internal interface IceProbePeer : Closeable {
+    fun description(): String
+    fun remoteDescription(value: String)
+    fun gather()
+    fun candidate(value: String)
+    fun remoteDone()
+    fun state(): Int
+    fun directPair(): Pair<String, String>?
+    fun poll(): NativeIceAgent.Event?
+}
+
+/** Authenticated HTTPS directory contract. No redirects, no cleartext, no data endpoint. */
+internal class IceHttpsSignal(private val credentials: CredentialStore.Credentials) : IceProbeSignal {
+    private val base = URI(credentials.origin).also {
+        require(it.scheme == "https" && it.host != null && it.userInfo == null &&
+            it.query == null && it.fragment == null && it.path.isNullOrEmpty() &&
+            (it.port == -1 || it.port in 1..65535))
+        require(identity(credentials.identity) && credentials.token.length in 1..512 &&
+            credentials.token.all { c -> c in '!'..'~' })
+    }
+    private fun identity(value: String) = value.matches(Regex("[A-Za-z0-9._-]{1,128}"))
+    private fun post(action: String, data: JSONObject): JSONObject {
+        require(action in setOf("create", "incoming", "publish", "poll"))
+        val request = data.toString().toByteArray(Charsets.UTF_8)
+        require(request.size <= 16384)
+        val c = base.resolve("/v1/ice/" + action).toURL().openConnection() as HttpsURLConnection
+        try {
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 3000; c.readTimeout = 3000
+            c.requestMethod = "POST"; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("X-Device-ID", credentials.identity)
+            c.setRequestProperty("Authorization", "Bearer " + credentials.token)
+            c.setFixedLengthStreamingMode(request.size)
+            c.outputStream.use { it.write(request) }
+            if (c.responseCode != 200) throw IOException("ICE signalling rejected")
+            val raw = c.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    require(out.size() + n <= 196608)
+                    out.write(buffer, 0, n)
+                }
+                out.toByteArray()
+            }
+            return JSONObject(String(raw, Charsets.UTF_8))
+        } finally { c.disconnect() }
+    }
+
+    /** Only call after explicit user authorization for the selected peer. */
+    fun create(target: String): String {
+        require(identity(target) && target != credentials.identity)
+        return post("create", JSONObject().put("target", target)).getString("session").also(::validateSession)
+    }
+
+    /** Return offers from the explicitly selected peer, without accepting any. */
+    fun incomingFor(peer: String): List<String> {
+        require(identity(peer) && peer != credentials.identity)
+        val rows = post("incoming", JSONObject()).getJSONArray("sessions")
+        require(rows.length() <= 1024)
+        return (0 until rows.length()).map { rows.getJSONObject(it) }
+            .filter { it.get("peer") == peer }.map { it.getString("session").also(::validateSession) }
+            .distinct()
+    }
+    override fun publish(session: String, message: IceProbeMessage) {
+        validateSession(session)
+        val result = post("publish", JSONObject().put("session", session)
+            .put("kind", message.kind).put("value", message.value ?: JSONObject.NULL))
+        check(result.get("ok") == true) { "ICE signalling rejected" }
+    }
+    override fun poll(session: String, offset: Int): List<IceProbeMessage> {
+        validateSession(session); require(offset in 0..40)
+        val rows = post("poll", JSONObject().put("session", session).put("offset", offset)).getJSONArray("messages")
+        require(rows.length() <= 40 - offset)
+        return (0 until rows.length()).map {
+            val row = rows.getJSONObject(it)
+            require(row.length() == 2 && row.has("kind") && row.has("value"))
+            val v = row.get("value")
+            IceProbeMessage(row.get("kind") as String, if (v == JSONObject.NULL) null else v as String)
+        }
+    }
+}
+
+private fun validateSession(session: String) {
+    require(session.matches(Regex("[A-Za-z0-9_-]{32}")))
+}
+
+/**
+ * One-shot, no-traffic direct path test. Owns and always closes the peer,
+ * including on timeout, revocation, unsupported messages and network change.
+ * The result is an observation, never a reusable endpoint or open socket.
+ * A blocking HTTPS call has a 3s connect/read timeout; deadline is checked
+ * before and after each call. Invoke off the UI thread.
+ */
+internal object IceDirectProbe {
+    fun run(peer: IceProbePeer, signal: IceProbeSignal, session: String,
+            stillAuthorized: () -> Boolean, timeoutMs: Long = 25000,
+            now: () -> Long = { System.nanoTime() / 1000000 },
+            pause: () -> Unit = { Thread.sleep(100) }): Boolean = peer.use {
+        validateSession(session)
+        require(timeoutMs in 1..60000)
+        val start = now()
+        fun guard() {
+            check(stillAuthorized() && !Thread.currentThread().isInterrupted) { "ICE probe cancelled" }
+            check(now() - start < timeoutMs) { "ICE probe timed out" }
+        }
+        var sent = 0
+        var offset = 0
+        var localDone = false
+        var remoteDone = false
+        var remoteDescription = false
+        fun publish(message: IceProbeMessage) {
+            guard(); check(sent < 40)
+            signal.publish(session, message); sent++
+            guard()
+        }
+        guard()
+        publish(IceProbeMessage("description", peer.description()))
+        while (true) {
+            guard()
+            val messages = signal.poll(session, offset)
+            guard(); require(messages.size <= 40 - offset)
+            for (message in messages) {
+                guard()
+                when(message.kind) {
+                    "description" -> {
+                        check(!remoteDescription && !remoteDone)
+                        peer.remoteDescription(requireNotNull(message.value))
+                        remoteDescription = true
+                        peer.gather()
+                    }
+                    "candidate" -> {
+                        check(remoteDescription && !remoteDone)
+                        peer.candidate(requireNotNull(message.value))
+                    }
+                    "done" -> {
+                        check(remoteDescription && !remoteDone)
+                        peer.remoteDone(); remoteDone = true
+                    }
+                    else -> error("Unsupported ICE probe message")
+                }
+                offset++
+            }
+            for (i in 0 until 128) {
+                guard()
+                when (val event = peer.poll() ?: break) {
+                    is NativeIceAgent.Event.Candidate -> {
+                        check(remoteDescription && !localDone)
+                        publish(IceProbeMessage("candidate", event.value))
+                    }
+                    NativeIceAgent.Event.Done -> {
+                        check(remoteDescription && !localDone)
+                        publish(IceProbeMessage("done", null)); localDone = true
+                    }
+                    is NativeIceAgent.Event.State -> check(event.value != 5) { "No direct route" }
+                    is NativeIceAgent.Event.Datagram -> error("Unexpected application data in ICE probe")
+                }
+            }
+            val state = peer.state()
+            check(state != 5) { "No direct route" }
+            if (localDone && remoteDone && state == 4) {
+                val pair = checkNotNull(peer.directPair()) { "No selected direct path" }
+                NativeIcePolicy.candidate(pair.first); NativeIcePolicy.candidate(pair.second)
+                guard()
+                return@use true
+            }
+            guard(); pause()
+        }
+        @Suppress("UNREACHABLE_CODE")
+        false
+    }
+}

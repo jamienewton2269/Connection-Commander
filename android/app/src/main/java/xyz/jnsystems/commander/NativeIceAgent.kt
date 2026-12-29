@@ -1,7 +1,5 @@
 package xyz.jnsystems.commander
 
-import java.io.Closeable
-
 /** Strict initial credentials and numeric direct UDP candidate policy. */
 internal object NativeIcePolicy {
     fun description(value: String) {
@@ -29,7 +27,7 @@ internal object NativeIcePolicy {
  * All native handles are private and serialized; callbacks enqueue bounded
  * data without JVM access. Call close on every failure/termination.
  */
-internal class NativeIceAgent(bindAddress: String? = null) : Closeable {
+internal class NativeIceAgent(bindAddress: String? = null) : IceProbePeer {
     companion object { init { System.loadLibrary("commander_ice") } }
     private var handle = nativeCreate(bindAddress?.let { RoutePolicy.numeric(it); it }).also { check(it != 0L) }
     private var gathering = false
@@ -43,20 +41,20 @@ internal class NativeIceAgent(bindAddress: String? = null) : Closeable {
     }
     private fun opened():Long = handle.also { check(it != 0L) }
     private fun command(op:Int, text:String?=null) { check(nativeCommand(opened(),op,text)==0) }
-    @Synchronized fun description():String {
+    @Synchronized override fun description():String {
         check(!gathering)
         return nativeDescription(opened()).also { NativeIcePolicy.description(it) }
     }
-    @Synchronized fun remoteDescription(value:String) {
+    @Synchronized override fun remoteDescription(value:String) {
         check(!remoteSet && !gathering)
         NativeIcePolicy.description(value)
         command(3,value); remoteSet=true
     }
-    @Synchronized fun gather() { check(remoteSet && !gathering); command(1); gathering=true }
-    @Synchronized fun candidate(value:String) { check(remoteSet); NativeIcePolicy.candidate(value); command(4,value) }
-    @Synchronized fun remoteDone() { check(remoteSet); command(2) }
-    @Synchronized fun state():Int = nativeState(opened())
-    @Synchronized fun directPair():Pair<String,String>? {
+    @Synchronized override fun gather() { check(remoteSet && !gathering); command(1); gathering=true }
+    @Synchronized override fun candidate(value:String) { check(remoteSet); NativeIcePolicy.candidate(value); command(4,value) }
+    @Synchronized override fun remoteDone() { check(remoteSet); command(2) }
+    @Synchronized override fun state():Int = nativeState(opened())
+    @Synchronized override fun directPair():Pair<String,String>? {
         val p = nativeSelected(opened()) ?: return null
         check(p.size==2)
         NativeIcePolicy.candidate(p[0]); NativeIcePolicy.candidate(p[1])
@@ -67,7 +65,7 @@ internal class NativeIceAgent(bindAddress: String? = null) : Closeable {
         check(state() in 3..4 && directPair()!=null)
         check(nativeSend(opened(),bytes)==0)
     }
-    @Synchronized fun poll():Event? {
+    @Synchronized override fun poll():Event? {
         val data=nativePoll(opened()) ?: return null
         check(data.isNotEmpty())
         return when(data[0].toInt()) {

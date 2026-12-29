@@ -9,4 +9,4 @@ trap 'adb -s "$serial" uninstall xyz.jnsystems.commander.test >/dev/null 2>&1 ||
 report=${RUNNER_TEMP:?}/cc-ice-instrumentation.txt
 adb -s "$serial" shell am instrument -r -w -e class xyz.jnsystems.commander.NativeIceInstrumentedTest \
     xyz.jnsystems.commander.test/androidx.test.runner.AndroidJUnitRunner | tee "$report"
-grep -F 'OK (2 tests)' "$report"
+grep -F 'OK (3 tests)' "$report"
