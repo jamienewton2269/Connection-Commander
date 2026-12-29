@@ -85,8 +85,8 @@ def main():
             p.error("Windows needs the trusted WireGuardNT 1.1 DLL, its SHA256, wg.exe and helper DLL")
         backend = native_windows_tunnel(args.wireguard_port, *values)
     elif sys.platform.startswith("linux"):
-        from commander.tunnel_linux import LinuxTunnel
-        backend = LinuxTunnel(args.wireguard_port)
+        from commander.tunnel_linux_supervised import SupervisedLinuxTunnel
+        backend = SupervisedLinuxTunnel(args.wireguard_port)
     else:
         p.error("No accepted native backend on this platform")
     with Agent(str(library), args.bind, args.stun, args.stun_port) as agent:

@@ -21,6 +21,9 @@ Actual Windows packet filtering and driver routing are still acceptance gates.
   key utility, and the experimental native helper from the Windows CI artifact.
   The test never downloads or elevates a driver. Creating a WireGuardNT adapter can provision its kernel driver, so only run on an approved disposable machine.
 - Linux: local network administration capability, iproute2, nftables and wg.
+  The supervised Linux peer holds its adapter in a separate local owner process
+  and attempts scoped cleanup on caller exit; this does not cover simultaneous
+  owner termination.
 - Agree on two unused private IPv4 addresses that do not overlap local routes
   on either machine. The example addresses are not production defaults.
 
