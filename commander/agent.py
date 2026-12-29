@@ -52,6 +52,7 @@ def run(server,identity,token,name,services,stop,notify,interval=30,discover=add
             result=request(server,identity,token,"/v1/report",{"name":name,"addresses":discover(),"services":services})
             if result.get("ok") is not True: raise ValueError("Report rejected")
             event={"ok":True}
+            if "brokers_available" in result: event["brokers_available"]=result["brokers_available"]
             delay=interval
         except Exception as exc:
             event={"ok":False,"error":type(exc).__name__}

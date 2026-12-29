@@ -111,10 +111,16 @@ class PresenceCluster:
             for table in ("enrollment_devices","enrollment_invites"):
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone() and db.execute("SELECT 1 FROM "+table+" LIMIT 1").fetchone():
                     raise ValueError("Cluster pilot requires a fresh static-membership database")
-            # Clear records from any earlier static membership before exposing them.
-            for ident, owner in db.execute("SELECT identity,owner FROM devices").fetchall():
-                if ident not in self.credentials or self.credentials[ident][0] != owner:
-                    db.execute("DELETE FROM devices WHERE identity=?", (ident,))
+            # An existing pilot DB must never silently accept a new membership policy.
+            db.execute("CREATE TABLE IF NOT EXISTS cluster_policy (slot INTEGER PRIMARY KEY CHECK(slot=1), fingerprint TEXT NOT NULL)")
+            fingerprint=hashlib.sha256(self.policy).hexdigest()
+            previous=db.execute("SELECT fingerprint FROM cluster_policy WHERE slot=1").fetchone()
+            if previous is None:
+                if db.execute("SELECT 1 FROM devices LIMIT 1").fetchone():
+                    raise ValueError("Use a fresh dedicated cluster database")
+                db.execute("INSERT INTO cluster_policy VALUES (1,?)",(fingerprint,))
+            elif not hmac.compare_digest(previous[0],fingerprint):
+                raise ValueError("Static membership changed; recreate the pilot database")
 
     def proof(self, key, caller, receiver):
         # Bind direction and identical static membership to this TLS-only credential.

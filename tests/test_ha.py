@@ -46,16 +46,21 @@ class ClusterTests(unittest.TestCase):
         self.post(ua,"/v1/report",{"name":"Host","addresses":["10.1.2.3"],"services":{"ssh":22}},{"X-Device-ID":"host","Authorization":"Bearer "+TOKEN})
         self.b.sync_peer("a",lambda ident,after:self.post(ua,PATH,{"after":after},{"X-Cluster-ID":"b","Authorization":"Cluster "+self.b.proof(bytes.fromhex(KEY),"b","a")}))
         ha.shutdown()
+        ha.server_close()
         pool=BrokerPool(A,[B])
         def transport(url,identity,token,path,data,timeout):
-            if url==A: raise ConnectionError("primary stopped")
-            return self.post(ub,path,data,{"X-Device-ID":identity,"Authorization":"Bearer "+token})
+            return self.post(ua if url==A else ub,path,data,{"X-Device-ID":identity,"Authorization":"Bearer "+token})
         row=pool.call(transport,"viewer","viewer","/v1/lookup",{"identity":"host"},2)
         self.assertEqual(row["addresses"],["10.1.2.3"])
         self.assertEqual(pool.preferred,B)
         with self.assertRaises(urllib.error.HTTPError) as error:
             self.post(ub,"/v1/lookup",{"identity":"host"},{"X-Device-ID":"other","Authorization":"Bearer other"})
         self.assertEqual(error.exception.code,404)
+        error.exception.close()
+        with self.assertRaises(urllib.error.HTTPError) as denied:
+            self.post(ub,PATH,{"after":""},{"X-Cluster-ID":"unknown","Authorization":"Cluster "+"0"*64})
+        self.assertEqual(denied.exception.code,403)
+        denied.exception.close()
 
     def test_expiry_and_old_replica_cannot_override(self):
         now=time.time()
@@ -79,6 +84,8 @@ class ClusterTests(unittest.TestCase):
         changed=dict(CREDS,host=["group","56"*32])
         other=PresenceCluster(str(Path(self.tmp.name)/"c.db"),changed,{"id":"b","peers":{"a":{"origin":A,"key":KEY}}})
         self.assertFalse(self.a.authorized("b",other.proof(bytes.fromhex(KEY),"b","a")))
+        with self.assertRaises(ValueError):
+            PresenceCluster(self.a.path,changed,{"id":"a","peers":{"b":{"origin":B,"key":KEY}}})
         path=str(Path(self.tmp.name)/"d.db")
         Enrollment(path).issue("group","mobile")
         with self.assertRaises(ValueError):
