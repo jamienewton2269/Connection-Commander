@@ -47,6 +47,7 @@ class NativeIceInstrumentedTest {
     }
 
     @Test fun rejectsNonDirectAndMalformedInputs() {
+        NativeIcePolicy.description("a=ice-ufrag:abcd\r\na=ice-pwd:abcdefghijklmnopqrstuv\r\na=ice-options:ice2 trickle\r\n")
         NativeIceAgent().use { a ->
             try { a.send(byteArrayOf(1)); fail("Send before connection") } catch (_:IllegalStateException) {}
             try { a.remoteDescription("a=ice-ufrag:abcd\na=ice-pwd:abcdefgh\na=candidate:1 1 udp 1 10.0.0.1 1234 typ host"); fail("Inline candidate accepted") }

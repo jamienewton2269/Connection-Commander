@@ -10,7 +10,7 @@ internal object NativeIcePolicy {
         require(lines.size in 2..3 && lines.count { it.startsWith("a=ice-ufrag:") } == 1 &&
             lines.count { it.startsWith("a=ice-pwd:") } == 1 &&
             lines.all { it.matches(Regex("a=ice-(ufrag|pwd):[A-Za-z0-9+/]{4,256}")) ||
-                it == "a=ice-options:trickle" })
+                it == "a=ice-options:trickle" || it == "a=ice-options:ice2 trickle" })
     }
     fun candidate(value: String) {
         require(value.length in 1..255 && value.all { it in ' '..'~' })
