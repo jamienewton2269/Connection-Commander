@@ -37,3 +37,15 @@ configuration. Forgetting credentials in the app only removes the local copy.
 The directory is a signalling and address-discovery service. No remote desktop
 payload passes through it. A discovered address may require a direct route or
 a separately configured peer-to-peer tunnel.
+
+### Private CA bundles (portable Python clients)
+
+Publicly trusted HTTPS directory certificates use the system trust store by
+default. For an explicitly administered private directory, set the process
+environment variable `COMMANDER_CA_FILE` to the local trusted PEM CA bundle
+before running the CLI, agent or native owner. This replaces the default CA
+bundle for that process only, including on LibreSSL; it never disables
+certificate or hostname verification. The file must be provided through a
+trusted administrative channel, not downloaded from an unverified directory.
+Do not use it to bypass an invalid certificate. Unset it to restore the system
+trust store. Android and Apple use their own platform trust settings.

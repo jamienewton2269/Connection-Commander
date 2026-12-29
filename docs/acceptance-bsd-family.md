@@ -18,3 +18,8 @@ The workflow is a test gate, not a support claim. Results must be recorded
 per OS, with failures separated from successful native execution. Kernel
 WireGuard/tun scope enforcement and native viewer authentication remain
 separate tests on each BSD family.
+
+Initial OpenBSD run exposed the LibreSSL system trust override difference.
+The portable client now accepts an explicit process-scoped CA bundle, with
+certificate and hostname verification unchanged. The lab uses that option;
+no OS trust store is modified. A fresh VM rerun is required.

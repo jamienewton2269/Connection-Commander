@@ -1,6 +1,9 @@
 import unittest
+import ssl
+from pathlib import Path
+import tempfile
 from unittest.mock import patch,MagicMock
-from commander.broker import check,NoRedirect
+from commander.broker import check,NoRedirect,tls_context
 
 class BrokerTests(unittest.TestCase):
     @patch("commander.broker.urllib.request.build_opener")
@@ -26,3 +29,21 @@ class BrokerTests(unittest.TestCase):
         with self.assertRaises(ValueError): check("http://example.com")
     def test_redirect(self):
         self.assertIsNone(NoRedirect().redirect_request(None,None,302,None,None,"https://other.example.com"))
+
+    def test_default_tls_verifies_hostname_and_certificate(self):
+        with patch.dict("os.environ", {"COMMANDER_CA_FILE": ""}):
+            context=tls_context()
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode,ssl.CERT_REQUIRED)
+
+    @patch("commander.broker.ssl.create_default_context")
+    def test_explicit_ca_bundle_is_passed_to_tls(self, create):
+        with patch.dict("os.environ", {"COMMANDER_CA_FILE": "/test/explicit-ca.pem"}):
+            self.assertIs(tls_context(),create.return_value)
+        create.assert_called_once_with(cafile="/test/explicit-ca.pem")
+
+    def test_missing_explicit_ca_fails_closed(self):
+        with tempfile.TemporaryDirectory() as d:
+            with patch.dict("os.environ", {"COMMANDER_CA_FILE": str(Path(d)/"missing.pem")}):
+                with self.assertRaises(OSError):
+                    tls_context()

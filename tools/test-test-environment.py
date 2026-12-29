@@ -58,14 +58,17 @@ def main():
                         "-keyout",str(key),"-out",str(ca),"-days","1",
                         "-config",str(cert_config)],
                        check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        prior=os.environ.get("SSL_CERT_FILE")
-        os.environ["SSL_CERT_FILE"]=str(ca)
+        prior=os.environ.get("COMMANDER_CA_FILE")
+        os.environ["COMMANDER_CA_FILE"]=str(ca)
         cfg=root/"server.json"; static_token="test-legacy-only"
         credentials={"legacy":["club",hashlib.sha256(static_token.encode()).hexdigest()]}
         cfg.write_text(json.dumps({"database":str(db),"credentials":credentials}));cfg.chmod(0o600)
         def cli(*args, data=None):
             result=subprocess.run([*cli_prefix,*args],
-                                  input=data,text=True,capture_output=True,check=True)
+                                  input=data,text=True,capture_output=True)
+            if result.returncode:
+                # Fixture identities only; never print stdin or issued tokens.
+                raise RuntimeError(f"CLI {args[0]} failed: {result.stderr[-3000:]}")
             return result.stdout.strip()
         def start():
             http=server(db,credentials,0)
@@ -124,7 +127,7 @@ def main():
             print("PASS: three actual HTTPS CLI enrollments; one-use; legacy interoperability; group isolation; signalling; restart; revocation"+("; direct TCP exchange; no relay" if ipv4 else ""))
         finally:
             listener.close();stop(http,thread)
-            if prior is None: os.environ.pop("SSL_CERT_FILE",None)
-            else: os.environ["SSL_CERT_FILE"]=prior
+            if prior is None: os.environ.pop("COMMANDER_CA_FILE",None)
+            else: os.environ["COMMANDER_CA_FILE"]=prior
 
 if __name__=="__main__": main()

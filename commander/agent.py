@@ -2,10 +2,9 @@
 import json
 import ipaddress
 import socket
-import ssl
 import urllib.request
 from commander.profiles import validate
-from commander.broker import NoRedirect
+from commander.broker import NoRedirect, tls_context
 
 def route_addresses():
     """Ask the OS for source addresses; UDP connect sends no application data."""
@@ -37,7 +36,7 @@ def request(server,identity,token,path,data,timeout=8):
     origin=validate("Directory",server)["server"]
     if path not in ("/v1/report","/v1/lookup","/v1/list","/v1/ice/create","/v1/ice/incoming","/v1/ice/publish","/v1/ice/poll"): raise ValueError("Invalid API path")
     req=urllib.request.Request(origin+path,data=json.dumps(data).encode(),headers={"Content-Type":"application/json","X-Device-ID":identity,"Authorization":"Bearer "+token},method="POST")
-    opener=urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl.create_default_context()),NoRedirect())
+    opener=urllib.request.build_opener(urllib.request.HTTPSHandler(context=tls_context()),NoRedirect())
     with opener.open(req,timeout=timeout) as response:
         raw=response.read(16385)
         if len(raw)>16384: raise ValueError("Oversized response")
@@ -66,7 +65,7 @@ def redeem_invitation(server, invitation, timeout=8):
         raise ValueError("Invalid invitation")
     req=urllib.request.Request(origin+"/v1/enroll",data=json.dumps({"invitation":invitation}).encode(),
                                headers={"Content-Type":"application/json"},method="POST")
-    opener=urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl.create_default_context()),NoRedirect())
+    opener=urllib.request.build_opener(urllib.request.HTTPSHandler(context=tls_context()),NoRedirect())
     with opener.open(req,timeout=timeout) as response:
         raw=response.read(1025)
         if len(raw)>1024: raise ValueError("Oversized enrollment response")
