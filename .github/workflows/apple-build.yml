@@ -25,3 +25,10 @@ jobs:
       - name: Compile iPhone and iPad simulator library
         working-directory: apple
         run: xcodebuild -scheme CommanderApple -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Build and verify portable macOS test application
+        run: bash apple/build-macos-lab.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConnectionCommander-macOS-Lab
+          path: apple/dist/
+          if-no-files-found: error
