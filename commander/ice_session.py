@@ -3,8 +3,11 @@ import queue
 import time
 from commander.agent import request
 from commander.ice_policy import validate_wireguard_public_key
+from commander.tunnel_scope import TunnelScope
 
-def negotiate(agent, config, session, timeout=25, transport=request, wireguard_public_key=None):
+def negotiate(agent, config, session, timeout=25, transport=request, wireguard_public_key=None, tunnel_scope=None):
+    if tunnel_scope is not None and (not isinstance(tunnel_scope,TunnelScope) or wireguard_public_key is None):
+        raise ValueError("Scope requires a local WireGuard public key")
     def call(action, **data):
         return transport(config["server"],config["identity"],config["token"],
                          "/v1/ice/"+action,data,timeout=3)
@@ -13,6 +16,9 @@ def negotiate(agent, config, session, timeout=25, transport=request, wireguard_p
             raise RuntimeError("Signalling rejected")
     deadline=time.monotonic()+timeout
     peer_key=None
+    peer_scope=False
+    if tunnel_scope is not None:
+        publish("tunnel_scope",tunnel_scope.message())
     if wireguard_public_key is not None:
         publish("wireguard_key",validate_wireguard_public_key(wireguard_public_key))
     publish("description",agent.description())
@@ -34,6 +40,10 @@ def negotiate(agent, config, session, timeout=25, transport=request, wireguard_p
             if kind=="description": agent.remote_description(value)
             elif kind=="candidate": agent.candidate(value)
             elif kind=="done": agent.done(); remote_done=True
+            elif kind=="tunnel_scope" and tunnel_scope is not None:
+                if TunnelScope.from_message(value)!=tunnel_scope.reciprocal():
+                    raise ValueError("Peer scope does not match explicitly authorized scope")
+                peer_scope=True
             elif kind=="wireguard_key" and wireguard_public_key is not None:
                 candidate=validate_wireguard_public_key(value)
                 if candidate==wireguard_public_key or (peer_key is not None and peer_key!=candidate):
@@ -43,7 +53,7 @@ def negotiate(agent, config, session, timeout=25, transport=request, wireguard_p
             offset+=1
         state=agent.lib.juice_get_state(agent.handle)
         if state==5: raise RuntimeError("No direct route")
-        if local_done and remote_done and state==4 and (wireguard_public_key is None or peer_key is not None):
+        if local_done and remote_done and state==4 and (wireguard_public_key is None or peer_key is not None) and (tunnel_scope is None or peer_scope):
             path=agent.path()
             if peer_key is not None: path["peer_wireguard_key"]=peer_key
             return path

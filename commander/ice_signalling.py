@@ -3,6 +3,7 @@ import secrets
 import threading
 import time
 from commander.ice_policy import parse_candidate, validate_wireguard_public_key
+from commander.tunnel_scope import TunnelScope
 
 class Signalling:
     def __init__(self, clock=time.monotonic):
@@ -46,16 +47,25 @@ class Signalling:
                 raise ValueError("Unsupported description")
         elif kind=="wireguard_key":
             validate_wireguard_public_key(value)
+        elif kind=="tunnel_scope":
+            value=TunnelScope.from_message(value).message()
         elif kind!="done" or value is not None:
             raise ValueError("Unsupported signalling message")
         with self.lock:
             s=self._get(owner,device,key)
             messages=s["messages"][device]
-            if kind=="wireguard_key":
-                previous=next((m["value"] for m in messages if m["kind"]=="wireguard_key"),None)
+            if kind in ("wireguard_key","tunnel_scope"):
+                previous=next((m["value"] for m in messages if m["kind"]==kind),None)
                 if previous is not None:
-                    if previous!=value: raise ValueError("WireGuard public key already set")
+                    if previous!=value: raise ValueError("Session contract already set")
                     return
+            if kind=="tunnel_scope":
+                role="viewer" if device==s["peers"][0] else "host"
+                if value["role"]!=role: raise ValueError("Invalid session role")
+                peer=next(p for p in s["peers"] if p!=device)
+                previous=next((m["value"] for m in s["messages"][peer] if m["kind"]==kind),None)
+                if previous is not None and TunnelScope.from_message(value).reciprocal().message()!=previous:
+                    raise ValueError("Peer tunnel scope does not match")
             if len(messages)>=40: raise RuntimeError("Message capacity")
             messages.append({"kind":kind,"value":value})
 
@@ -64,7 +74,8 @@ class Signalling:
         with self.lock:
             s=self._get(owner,device,key)
             peer=next(p for p in s["peers"] if p!=device)
-            return [dict(m) for m in s["messages"][peer][offset:]]
+            return [{"kind":m["kind"], "value":dict(m["value"]) if m["kind"]=="tunnel_scope" else m["value"]}
+                    for m in s["messages"][peer][offset:]]
 
     def incoming(self,owner,device):
         with self.lock:
