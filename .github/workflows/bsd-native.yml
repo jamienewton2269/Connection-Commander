@@ -28,12 +28,18 @@ jobs:
           copyback: true
           debug-on-error: false
           prepare: |
-            pkg install -y python312 cmake git openssl
+            pkg install -y python312 py312-sqlite3 cmake git openssl
           run: |
             set -eu
             freebsd-version
             uname -m
             python3.12 --version
+            # FreeBSD versioned packages may not provide a python3 alias.
+            alias_dir=$(mktemp -d)
+            trap 'rm -rf "$alias_dir"' EXIT
+            ln -s /usr/local/bin/python3.12 "$alias_dir/python3"
+            export PATH="$alias_dir:$PATH"
+            python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'
             python3.12 -m unittest discover -s tests -v
             mkdir -p dist
             python3.12 tools/build_portable.py dist/ConnectionCommander.pyz
