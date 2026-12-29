@@ -56,7 +56,7 @@ def main():
     with open("/proc/self/uid_map") as f: mapping=f.read().split()
     if mapping[0]!="0" or mapping[1]=="0" or mapping[2]!="1":
         raise RuntimeError("Run using an unprivileged user namespace")
-    if set(os.listdir("/sys/class/net"))!={"lo"}:
+    if {name for _,name in socket.if_nameindex()}!={"lo"}:
         raise RuntimeError("Offline namespace must contain only loopback")
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
