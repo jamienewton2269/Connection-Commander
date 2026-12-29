@@ -34,3 +34,10 @@ class PortableNetworkTests(unittest.TestCase):
         self.assertEqual(runner.call_args.args[0],["/sbin/ifconfig","-a"])
     def test_excludes_unknown_interfaces(self):
         self.assertEqual(unix_interface_prefixes(BSD.replace("em0:","tun0:"),"openbsd7"),[])
+
+    def test_netbsd_address_label(self):
+        fixture=BSD.replace("em0:","vioif0:").replace("ether ","address: ")
+        self.assertEqual(unix_interface_prefixes(fixture,"netbsd11"),["10.2.0.0/16","fd02::/64"])
+        self.assertEqual(unix_interface_prefixes(fixture,"openbsd7"),[])
+        self.assertEqual(unix_interface_prefixes(fixture.replace("vioif0:","wg0:"),"netbsd11"),[])
+        self.assertEqual(unix_interface_prefixes(fixture.replace("00:11:22:33:44:55","10.2.1.4"),"netbsd11"),[])

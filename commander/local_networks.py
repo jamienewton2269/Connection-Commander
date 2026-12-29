@@ -51,7 +51,12 @@ def unix_interface_prefixes(output, platform):
         eligible = re.fullmatch(r"en\d+",name) if platform=="darwin" else BSD_LINK.fullmatch(name)
         if not eligible or not {"UP","RUNNING"}.issubset(flags):
             continue
-        if not any(line.startswith(("ether ","lladdr ")) for line in lines):
+        # NetBSD labels Ethernet hardware addresses "address:", not "ether".
+        mac = any(line.startswith(("ether ","lladdr ")) for line in lines)
+        if platform.startswith("netbsd") and not mac:
+            mac = any(re.fullmatch(r"address:\s+(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", line)
+                      for line in lines)
+        if not mac:
             continue
         if any(line in ("status: inactive","status: no carrier","status: no network") for line in lines):
             continue

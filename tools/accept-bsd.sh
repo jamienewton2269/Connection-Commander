@@ -16,4 +16,14 @@ mkdir -p dist
 "$python" -I dist/ConnectionCommander.pyz --help
 PYTHONPATH=. "$python" tools/test-test-environment.py --cli-archive dist/ConnectionCommander.pyz
 PYTHONPATH=. "$python" -m tools.verify_native_ice --output-dir dist/native-ice
-PYTHONPATH=. "$python" -c 'from commander.local_networks import detect; print("Detected local prefixes:", detect())'
+# These disposable VMs have a normal Ethernet-like NIC. Require the
+# automatically detected LAN prefix to cover the actual bound test address.
+PYTHONPATH=. "$python" - <<'PY'
+import ipaddress
+from commander.local_networks import detect
+from tools.verify_native_ice import find_bind_address
+prefixes=detect()
+test_address=ipaddress.ip_address(find_bind_address())
+print("Detected local prefixes:", prefixes)
+assert any(test_address in ipaddress.ip_network(prefix) for prefix in prefixes), "Native LAN prefix not detected"
+PY
