@@ -33,3 +33,5 @@ OpenBSD 7.9 [third run](https://github.com/jamienewton2269/Connection-Commander/
 The strengthened NetBSD check still returned an empty automatically detected prefix after the first parser adjustment. Actual TLS/TCP/UDP and ICE remained successful. The failure-only diagnostic now captures the disposable VM's interface syntax to determine the remaining difference rather than loosening physical-interface validation.
 
 NetBSD's diagnostic identified CIDR notation (`inet ADDRESS/PREFIX`) on the active wm driver. Support is restricted to NetBSD's known physical interfaces, with matching address family and unscoped addresses. A regression fixture reproduces the VM format and retains tunnel-interface exclusion. The full native acceptance reruns.
+
+**Verified final run, 29 December 2026:** [all three additional BSD VMs passed](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52506064973), each running 208 regressions and the actual HTTPS/TCP/UDP and bridge fixtures. NetBSD reported `192.168.122.0/24`, covering its native test address. No BSD kernel WireGuard/tun backend is claimed.

@@ -14,3 +14,5 @@ This is an actual native runtime test only when the emulator job passes, not
 an application JNI integration test. It does not prove NAT traversal between
 separate Android devices, real encryption, service scope enforcement, ARM64
 runtime compatibility, or a working Android tunnel. Those are separate gates.
+
+Host sanity check: the same fixture compiled with strict warnings and passed on Node C, using pinned endpoint-only libjuice; all 208 Python regressions passed. [Android cross-build and emulator workflow](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52506463090) has a successful cross-build; the Android runtime result is separate.
