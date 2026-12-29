@@ -16,12 +16,17 @@ public struct CommanderDirectoryView: View {
     @State private var endpoint: DirectEndpoint?
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
-    @State private var remember = true
+    @State private var remember: Bool
     @State private var busy = false
     @State private var status = "Enter your directory and invitation"
     private let store: AppleCredentialStore
+    private let allowPersistence: Bool
 
-    public init(store: AppleCredentialStore = AppleCredentialStore()) { self.store = store }
+    public init(store: AppleCredentialStore = AppleCredentialStore(), allowPersistence: Bool = true) {
+        self.store = store
+        self.allowPersistence = allowPersistence
+        _remember = State(initialValue: allowPersistence)
+    }
 
     public var body: some View {
         Form {
@@ -32,14 +37,14 @@ public struct CommanderDirectoryView: View {
                     Text("Enrolled as " + credentials.identity)
                     Button("Forget credentials / change server", role: .destructive) {
                         do {
-                            try store.clear()
+                            if allowPersistence { try store.clear() }
                             self.credentials = nil; record = nil; endpoint = nil; invitation = ""
                             status = "Credentials removed"
                         } catch { status = "Unable to clear the saved credentials" }
                     }.disabled(busy)
                 } else {
                     SecureField("One-time invitation", text: $invitation)
-                    Toggle("Remember on this device", isOn: $remember)
+                    if allowPersistence { Toggle("Remember on this device", isOn: $remember) }
                     Button("Enroll this device") { enroll() }.disabled(busy)
                 }
             }
@@ -66,7 +71,7 @@ public struct CommanderDirectoryView: View {
         }
         .navigationTitle("Connection Commander")
         .task {
-            guard credentials == nil else { return }
+            guard allowPersistence, credentials == nil else { return }
             do {
                 if let saved = try store.load() {
                     credentials = saved; server = saved.origin.value
@@ -77,7 +82,7 @@ public struct CommanderDirectoryView: View {
     }
 
     private func enroll() {
-        let entered = server, code = invitation, persist = remember
+        let entered = server, code = invitation, persist = allowPersistence && remember
         busy = true
         Task { @MainActor in
             defer { busy = false }
