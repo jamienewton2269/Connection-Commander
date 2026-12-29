@@ -199,7 +199,7 @@ def worker(args):
         assert path["remote"]["address"] == args.remote_public, path
         if ":" in args.bind:
             assert path["local"]["address"] == args.bind, path
-            assert path["local"]["kind"] == path["remote"]["kind"] == "host", path
+            assert path["local"]["kind"] == "host" and path["remote"]["kind"] in ("host", "prflx"), path
         print("ICE direct pair:", path["remote"]["address"],
               path["remote"]["kind"], flush=True)
 

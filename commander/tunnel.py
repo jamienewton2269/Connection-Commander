@@ -1,46 +1,12 @@
 """Endpoint-local temporary peer tunnel lifecycle; no server payload path."""
 from contextlib import ExitStack
-from dataclasses import dataclass
-import ipaddress
 import time
 
 from commander.ice_policy import validate_wireguard_public_key
 from commander.ice_session import negotiate
 from commander.ice_wireguard import WireGuardIceBridge
 
-PRIVATE = tuple(ipaddress.ip_network(n) for n in
-                ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"))
-
-
-@dataclass(frozen=True)
-class TunnelScope:
-    local: str
-    peer: str
-    service_port: int
-    role: str
-    protocol: str = "tcp"
-
-    def __post_init__(self):
-        local, peer = (ipaddress.ip_address(a) for a in (self.local, self.peer))
-        if local.version != peer.version or local == peer or any(
-            not any(a in net for net in PRIVATE if a.version == net.version)
-            or getattr(a, "scope_id", None) for a in (local, peer)
-        ):
-            raise ValueError("Distinct private tunnel endpoint addresses required")
-        if type(self.service_port) is not int or not 1 <= self.service_port <= 65535:
-            raise ValueError("Invalid service port")
-        if self.role not in ("viewer", "host") or self.protocol not in ("tcp", "udp"):
-            raise ValueError("Invalid service scope")
-        object.__setattr__(self, "local", str(local))
-        object.__setattr__(self, "peer", str(peer))
-
-    @property
-    def local_route(self):
-        return f"{self.local}/{ipaddress.ip_address(self.local).max_prefixlen}"
-
-    @property
-    def peer_route(self):
-        return f"{self.peer}/{ipaddress.ip_address(self.peer).max_prefixlen}"
+from commander.tunnel_scope import TunnelScope
 
 
 class TunnelLease:
@@ -72,7 +38,7 @@ class TunnelLease:
             public = validate_wireguard_public_key(self.backend.prepare(self.scope))
             options = {} if transport is None else {"transport": transport}
             path = negotiate(self.agent, config, session, timeout=timeout,
-                             wireguard_public_key=public, **options)
+                             wireguard_public_key=public, tunnel_scope=self.scope, **options)
             if path.get("mode") != "direct_udp":
                 raise RuntimeError("No direct route")
             peer = validate_wireguard_public_key(path.get("peer_wireguard_key"))

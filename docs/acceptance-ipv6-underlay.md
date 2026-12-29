@@ -17,7 +17,8 @@ COMMANDER_LAB_PARENT_NETNS="$(readlink /proc/self/ns/net)" PYTHONPATH=. \
 The lab creates two disposable network namespaces and a private bridge,
 with all link MTUs set to 1280. IPv4 carries only authenticated lab
 signalling; selected ICE endpoints must both be the expected direct
-IPv6 host candidates. There is no STUN or relay. The actual Linux kernel
+IPv6 host addresses (a remote candidate can be labelled peer-reflexive if a
+connectivity check arrives before signalling). There is no STUN or relay. The actual Linux kernel
 WireGuard peers perform the common TCP challenge, reject a deliberately
 unapproved listening port, confirm the scoped firewall drop counter,
 confirm a kernel handshake, and remove the owned interface, route and

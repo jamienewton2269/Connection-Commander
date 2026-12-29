@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULES = (
     "agent", "broker", "direct", "direct_cli", "direct_dashboard",
     "direct_launch", "directory", "directory_api", "enrollment",
-    "ice_policy", "ice_signalling", "invitations", "launch",
+    "ice_policy", "ice_signalling", "tunnel_scope", "invitations", "launch",
     "local_networks", "monitor", "native", "presence", "profiles", "ssh_profiles",
 )
 
