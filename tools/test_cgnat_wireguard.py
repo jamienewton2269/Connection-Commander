@@ -30,6 +30,7 @@ from commander.ice_agent import Agent
 from commander.tunnel import TunnelScope, TunnelLease
 from commander.tunnel_linux_supervised import SupervisedLinuxTunnel
 from commander.tunnel_acceptance import exchange
+from commander.service_scope import authorize_service
 
 IP = "/usr/sbin/ip"
 NFT = "/usr/sbin/nft"
@@ -173,6 +174,10 @@ def worker(args):
     peer = "10.222.0.2" if args.role == "a" else "10.222.0.1"
     config = {"server": args.origin, "identity": args.role, "token": args.role}
     scope = TunnelScope(own, peer, 49000, "viewer" if args.role == "a" else "host")
+    if args.authorized_service:
+        config["services"]={"ssh":49000}
+        authorize_service(config,"b" if args.role=="a" else "a",scope,"ssh",rpc)
+        print("PASS: selected peer and advertised service explicitly authorized",flush=True)
     backend = SupervisedLinuxTunnel(WG_PORT)
     stun_host = PUBLIC if ':' not in args.bind else None
     with Agent(args.library, args.bind, stun_host, STUN_PORT, local_port=ICE_PORT) as agent, TunnelLease(backend, agent, scope) as lease:
@@ -319,6 +324,7 @@ def main():
     p.add_argument("--trace", action="store_true", help="Print UDP headers inside lab only")
     p.add_argument("--masquerade", action="store_true", help="Use ordinary kernel masquerade without an explicit mapping profile")
     p.add_argument("--worker", action="store_true")
+    p.add_argument("--authorized-service",action="store_true")
     for name in ("role", "bind", "remote-public", "origin", "session"):
         p.add_argument("--" + name)
     args = p.parse_args()

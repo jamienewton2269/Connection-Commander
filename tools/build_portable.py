@@ -11,7 +11,7 @@ MODULES = (
     "agent", "broker", "direct", "direct_cli", "direct_dashboard",
     "direct_launch", "directory", "directory_api", "enrollment",
     "ice_policy", "ice_signalling", "tunnel_scope", "invitations", "launch",
-    "local_networks", "monitor", "native", "presence", "profiles", "ssh_profiles",
+    "local_networks", "monitor", "native", "presence", "profiles", "ssh_profiles", "service_scope",
 )
 
 def build(output):

@@ -45,13 +45,17 @@ def lab(library):
         thread.start()
         try:
             origin = f"http://{PUBLIC}:{server.server_port}"
+            for identity, addr in zip(("a","b"),addresses):
+                rpc(origin,identity,identity,"/v1/report",
+                    {"name":identity,"addresses":[addr],"services":{"ssh":49000}})
             session = rpc(origin, "a", "a", "/v1/ice/create", {"target": "b"})["session"]
             workers = []
             for i, pid in enumerate(endpoints):
                 cmd = ["nsenter", "-t", str(pid), "-n", sys.executable,
                        "-m", "tools.test_cgnat_wireguard", library, "--worker",
                        "--role", ("a", "b")[i], "--bind", addresses[i],
-                       "--remote-public", addresses[1-i], "--origin", origin, "--session", session]
+                       "--remote-public", addresses[1-i], "--origin", origin, "--session", session,
+                       "--authorized-service"]
                 proc = sp.Popen(cmd, stdout=sp.PIPE, stderr=sp.STDOUT, text=True)
                 workers.append(proc)
                 stack.callback(lambda p=proc: p.kill() if p.poll() is None else None)
