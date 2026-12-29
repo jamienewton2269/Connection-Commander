@@ -14,13 +14,19 @@ MODULES = (
     "local_networks", "monitor", "native", "presence", "profiles", "ssh_profiles", "service_scope",
 )
 
-def build(output):
+OWNER_MODULES=(
+    "ice_agent","ice_session","ice_wireguard","peer_session","service_session",
+    "tunnel","tunnel_linux","tunnel_linux_supervised","tunnel_supervised",
+    "tunnel_windows","tunnel_windows_supervised","wireguard_nt","windows_guard",
+)
+
+def build(output,owner=False):
     output = Path(output)
     entries = {
-        "__main__.py": b"from commander.direct_cli import main\nraise SystemExit(main())\n",
+        "__main__.py": (b"from commander.service_session import main\nraise SystemExit(main())\n" if owner else b"from commander.direct_cli import main\nraise SystemExit(main())\n"),
         "commander/__init__.py": b"",
     }
-    for module in MODULES:
+    for module in MODULES+(OWNER_MODULES if owner else ()):
         path = ROOT / "commander" / (module + ".py")
         if not path.is_file() or path.is_symlink():
             raise ValueError("Missing reviewed source module: " + module)
@@ -41,8 +47,9 @@ def build(output):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("output", type=Path)
+    p.add_argument("--owner",action="store_true",help="Build separate native-owner source zipapp")
     args = p.parse_args()
-    print(build(args.output), args.output.name)
+    print(build(args.output,args.owner), args.output.name)
 
 if __name__ == "__main__":
     main()

@@ -54,7 +54,7 @@ def isolated():
     run("mount","--make-rprivate","/")
 
 
-def lab(library):
+def lab(library,archive=None):
     isolated()
     run(IP,"link","set","lo","up")
     with tempfile.TemporaryDirectory() as temp,contextlib.ExitStack() as stack:
@@ -115,7 +115,7 @@ ForceCommand /bin/echo commander-ssh-ok
 
         def owner(i):
             identity=("a","b")[i]
-            return start(stack,endpoints[i],[sys.executable,"-m","commander.service_session",
+            return start(stack,endpoints[i],([sys.executable,"-I",archive] if archive else [sys.executable,"-m","commander.service_session"])+[
                 "--acknowledge-experimental-owner","--config",str(d/(identity+".json")),
                 "--peer",("b","a")[i],"--role",("viewer","host")[i],
                 "--service","ssh","--port","49000","--local",("10.222.0.1","10.222.0.2")[i],
@@ -143,6 +143,6 @@ ForceCommand /bin/echo commander-ssh-ok
         print("PASS: both explicit owners removed adapters and guards")
 
 if __name__=="__main__":
-    if len(sys.argv)!=2:raise SystemExit("usage: python -m tools.test_ssh_service_lab LIBRARY")
-    lab(str(Path(sys.argv[1]).resolve()))
+    if len(sys.argv) not in (2,3):raise SystemExit("usage: python -m tools.test_ssh_service_lab LIBRARY [OWNER_ARCHIVE]")
+    lab(str(Path(sys.argv[1]).resolve()),str(Path(sys.argv[2]).resolve(strict=True)) if len(sys.argv)==3 else None)
 

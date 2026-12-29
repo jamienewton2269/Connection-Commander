@@ -28,6 +28,22 @@ jobs:
           cmp dist/ConnectionCommander.pyz dist/second.pyz
           rm dist/second.pyz
           (cd dist && sha256sum ConnectionCommander.pyz > SHA256SUMS)
+      - name: Build separate reproducible portable native owner
+        run: |
+          python tools/build_portable.py --owner dist/ConnectionCommanderOwner.pyz
+          python tools/build_portable.py --owner dist/owner-second.pyz
+          cmp dist/ConnectionCommanderOwner.pyz dist/owner-second.pyz
+          rm dist/owner-second.pyz
+          python -I dist/ConnectionCommanderOwner.pyz --check-runtime
+          (cd dist && sha256sum ConnectionCommanderOwner.pyz > OWNER-SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConnectionCommander-Portable-Owner
+          path: |
+            dist/ConnectionCommanderOwner.pyz
+            dist/OWNER-SHA256SUMS
+            docs/owner-package.md
+          if-no-files-found: error
       - name: Accept packaged CLI over actual HTTPS and direct TCP
         run: PYTHONPATH=. python tools/test-test-environment.py --cli-archive dist/ConnectionCommander.pyz
       - uses: actions/upload-artifact@v4
