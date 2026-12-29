@@ -9,7 +9,7 @@ server-side session relay or mandatory permanent VPN.
 | Platform | Directory and native viewer | Host role | Temporary direct tunnel |
 | --- | --- | --- | --- |
 | Windows x64/ARM64 | Desktop UI; RDP, SSH, VNC, RU when installed | Report configured services | Native WireGuardNT 1.1 adapter/guard lifecycle passed on disposable Windows CI; packet acceptance pending |
-| Linux x64/ARM64 | Python agent/desktop UI; SSH, FreeRDP, VNC | Report configured services | Reusable scoped Linux tunnel backend and lease; isolated packet acceptance; crash recovery pending |
+| Linux x64/ARM64 | Python agent/desktop UI; SSH, FreeRDP, VNC | Report configured services | Scoped supervised Linux lease; isolated packet and caller-crash acceptance; simultaneous owner failure recovery pending |
 | macOS Intel/Apple Silicon | Python agent; native launcher profiles; shared SwiftUI directory library | SSH or Screen Sharing/VNC when explicitly enabled | Signed macOS Network Extension or supported local adapter pending |
 | iOS and iPadOS | Shared Swift directory/Keychain/SwiftUI library; native app handoff pending | App-scoped capabilities only; system-wide unattended host is not promised | Signed packet tunnel extension, user consent and physical testing pending |
 | Android | Android directory pilot on physical hardware; viewer handoff pending | App-scoped permitted services; no root requirement | Android VpnService integration and user consent pending |
@@ -48,8 +48,10 @@ session to two private endpoint IPs, one TCP or UDP service, a bounded
 lifetime, and an explicit viewer or host role. There is no default route or
 relay fallback. The Linux backend creates an ephemeral WireGuard interface,
 route to the peer only, and its own scoped nftables table. It removes those
-objects on normal close, negotiation failure, expiry or pump failure; an
-abrupt process death still needs supervised cleanup. It requires a local
+objects on normal close, negotiation failure, expiry or pump failure; the
+separate supervised Linux owner cleans on caller death/IPC EOF. If the owner
+also dies or kernel cleanup fails, persistent scoped nftables rules remain;
+production supervisor recovery of residual resources still requires testing. It requires a local
 administrator and currently supports IPv4 tunnel addresses only. Apple and BSD
 backends must enforce the equivalent policy before being enabled.
 

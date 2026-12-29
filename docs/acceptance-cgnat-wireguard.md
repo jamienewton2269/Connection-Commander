@@ -84,3 +84,26 @@ It also tests a connection to a second, non-authorized listening TCP port
 and verifies the viewer's output drop counter. The worker checks that its
 interface and firewall table have been removed before namespace cleanup.
 No production infrastructure is used by this test.
+
+## Supervised Linux endpoint owner
+
+The Linux peer acceptance and CGNAT packet workers use a separate spawned
+owner process that exclusively holds the native kernel adapter and local
+private key. The caller owns the ICE bridge and a private local IPC pipe.
+Normal close or caller death (pipe EOF) triggers scoped cleanup; the owner
+retains the firewall until it confirms native interface removal. No relay or
+network service is introduced.
+
+Run the real caller crash recovery check in a fresh unprivileged disposable
+namespace (never on a production network):
+
+```sh
+COMMANDER_LAB_PARENT_NETNS="$(readlink /proc/self/ns/net)" PYTHONPATH=. \
+  unshare -Urn python3 -m tools.test_linux_supervised_cleanup
+```
+
+The fixture confirms a real adapter and dedicated firewall table exist,
+kills only the caller, then waits for the separate owner to remove both.
+Simultaneous owner/caller termination or a failing kernel cleanup operation
+remains a production recovery gate. No claim is made that all crashes or
+host shutdowns are covered.

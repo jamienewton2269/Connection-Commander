@@ -28,7 +28,7 @@ from urllib.request import Request, urlopen
 from commander.directory_api import handler
 from commander.ice_agent import Agent
 from commander.tunnel import TunnelScope, TunnelLease
-from commander.tunnel_linux import LinuxTunnel
+from commander.tunnel_linux_supervised import SupervisedLinuxTunnel
 from commander.tunnel_acceptance import exchange
 
 IP = "/usr/sbin/ip"
@@ -173,7 +173,7 @@ def worker(args):
     peer = "10.222.0.2" if args.role == "a" else "10.222.0.1"
     config = {"server": args.origin, "identity": args.role, "token": args.role}
     scope = TunnelScope(own, peer, 49000, "viewer" if args.role == "a" else "host")
-    backend = LinuxTunnel(WG_PORT)
+    backend = SupervisedLinuxTunnel(WG_PORT)
     with Agent(args.library, args.bind, PUBLIC, STUN_PORT, local_port=ICE_PORT) as agent, TunnelLease(backend, agent, scope) as lease:
         agent.lib.juice_set_log_level(2)
         def trace_rpc(origin, identity, token, path, body, timeout=3):
