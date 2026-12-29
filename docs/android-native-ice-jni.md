@@ -24,5 +24,11 @@ candidates. Runtime results must be observed rather than inferred from build.
 The isolated emulator fixtures explicitly bind to one local IPv4 (the app
 uses its active non-VPN network). This avoids nondeterministic selection
 between virtual radios and avoids Android wildcard interface enumeration.
-Both fixtures report independently; either failure fails CI. This fixture
+The app reports its isolated lab address via instrumentation and the shell
+fixture reuses that address; either test failure fails CI. This fixture
 is not evidence of NAT traversal, IPv6 or production network selection.
+
+Observed at e6ce939c: Android API 35 x86_64 instrumentation `OK (2 tests)`
+(including exact bidirectional 1200-byte exchange). The standalone shell
+address discovery failed before its test ran. This follow-up shares the
+application-discovered address rather than relying on adb interface listing.

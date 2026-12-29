@@ -1,6 +1,7 @@
 package xyz.jnsystems.commander
 
 import android.os.SystemClock
+import android.os.Bundle
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,6 +36,11 @@ class NativeIceInstrumentedTest {
     }
     @Test fun nativeDirectExchangeAndClose() {
         val address = labAddress()
+        // The CI shell cannot reliably enumerate emulator addresses. Report the
+        // test-only bind address through instrumentation, never production logs.
+        InstrumentationRegistry.getInstrumentation().sendStatus(0, Bundle().apply {
+            putString("ccLabIPv4", address)
+        })
         NativeIceAgent(address).use { a ->
             NativeIceAgent(address).use { b ->
                 val da=a.description(); val db=b.description()
