@@ -79,7 +79,7 @@ def main():
             lease.start(config,session)
             active_deadline=lease.deadline
             if a.role=="viewer": wait_for_service(lease,scope)
-            print(json.dumps({"event":"ready","peer":a.peer,"service":a.service,
+            print(json.dumps({"event":"ready","target":a.peer,"service":a.service,
                               **scope.message(),"lifetime":a.lifetime}),flush=True)
             while True: lease.pump(.02)
         except KeyboardInterrupt:

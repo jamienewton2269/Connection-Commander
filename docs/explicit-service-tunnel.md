@@ -20,3 +20,17 @@ python -m commander.direct_cli open-tunnel-viewer --config /path/to/agent.json h
 The normal-user command independently checks current advertised service and a source-bound TCP connection before starting the existing application-specific launch profile. It will refuse elevated execution, missing route, offline host or changed advertised service. The client handles authentication, including SSH host key verification; an existing service bound only to a physical interface may be unreachable on the temporary address. This is not a proxy or an automatic firewall bypass. The explicit command is a manual lab handoff, not yet the automatic icon workflow or a proof of real native viewer login.
 
 2026-12-29: 198 Python regression tests; direct native IPv6 underlay lab with real authenticated service lookup, reciprocal scope, encrypted TCP exchange, denied service and teardown passed. Actual GUI/stock client authentication and cross-device physical acceptance still required. The existing production directory has not been upgraded; no new Fasthosts service has been installed.
+
+## Real OpenSSH end-to-end acceptance
+
+29 Dec 2026: real stock OpenSSH client authenticated by an ephemeral Ed25519 key against a real OpenSSH server through two actual service-session owner processes over IPv6 direct ICE and native kernel WireGuard. The directory used a generated isolated TLS certificate with strict validation and authenticated entries. Both owners verified advertised SSH service, reciprocal scope and teardown. The server allowed only a dedicated synthetic lab account and a fixed non-sensitive response; no production accounts, credentials or services touched. The viewer ready record now distinguishes selected directory identity (`target`) from temporary peer IP (`peer`). Ordinary viewer GUI launch and physical off-site endpoints remain separate gates.
+
+Reproduce only on a disposable Linux development host with OpenSSH, OpenSSL, nftables, iproute2, WireGuard, pinned libjuice and assigned subordinate user/group IDs. The test requires distinct private network and mount namespaces and refuses host/root mapping. Synthetic account files are mounted only in that disposable mount namespace and removed on exit. Never run as host root or in a shared mount namespace.
+
+```sh
+export PATH=/usr/sbin:/usr/bin:/bin
+COMMANDER_LAB_PARENT_MNTNS="$(readlink /proc/self/ns/mnt)" \\
+COMMANDER_LAB_PARENT_NETNS="$(readlink /proc/self/ns/net)" PYTHONPATH=. \\
+  unshare --map-root-user --map-auto --propagation private -mn \\
+  python3 -m tools.test_ssh_service_lab /path/to/libjuice.so
+```
