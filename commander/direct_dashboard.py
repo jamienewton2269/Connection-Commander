@@ -36,7 +36,7 @@ def show(server,identity,token,ssh_aliases=None):
     header=ttk.Frame(root,padding=(16,12))
     header.pack(fill="x")
     ttk.Label(header,text="Connection Commander",font=("Segoe UI",18,"bold")).pack(anchor="w")
-    ttk.Label(header,text=server+"  •  Direct connections only").pack(anchor="w")
+    ttk.Label(header,text=(server if isinstance(server,str) else " / ".join(server.origins))+"  •  Direct connections only").pack(anchor="w")
     status=tk.StringVar(value="Connecting to directory…")
     top=ttk.Frame(root,padding=(16,4));top.pack(fill="x")
     ttk.Label(top,textvariable=status).pack(side="left")
@@ -233,7 +233,9 @@ if __name__=="__main__":
     args=p.parse_args()
     try:
         conf=json.loads(args.config.read_text(encoding="utf-8"))
-        show(conf["server"],conf["identity"],conf["token"],load_aliases(args.config))
+        from commander.ha import BrokerPool
+        broker=BrokerPool(conf["server"],conf["alternate_servers"]) if "alternate_servers" in conf else conf["server"]
+        show(broker,conf["identity"],conf["token"],load_aliases(args.config))
     except (OSError,ValueError,KeyError):
         import tkinter as tk
         from tkinter import messagebox

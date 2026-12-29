@@ -9,7 +9,7 @@ def open_directory(path):
     db.execute("CREATE TABLE IF NOT EXISTS devices (identity TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, addresses TEXT NOT NULL, services TEXT NOT NULL, seen REAL NOT NULL)")
     return db
 
-def report(db,owner,identity,name,addresses,services,now=None):
+def report(db,owner,identity,name,addresses,services,now=None,replica=False):
     import json
     if not owner or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}",identity) or not isinstance(name,str) or not 1<=len(name)<=128:
         raise ValueError("Invalid identity")
@@ -27,8 +27,8 @@ def report(db,owner,identity,name,addresses,services,now=None):
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='enrollment_devices'").fetchone():
             if db.execute("SELECT 1 FROM enrollment_devices WHERE identity=? AND revoked=1",(identity,)).fetchone():
                 raise PermissionError("Device revoked")
-        cursor=db.execute("INSERT INTO devices VALUES (?,?,?,?,?,?) ON CONFLICT(identity) DO UPDATE SET name=excluded.name, addresses=excluded.addresses, services=excluded.services, seen=excluded.seen WHERE devices.owner=excluded.owner",(identity,owner,name,json.dumps(ips),json.dumps(services),time.time() if now is None else now))
-        if cursor.rowcount!=1: raise PermissionError("Device belongs to another owner")
+        cursor=db.execute("INSERT INTO devices VALUES (?,?,?,?,?,?) ON CONFLICT(identity) DO UPDATE SET name=excluded.name, addresses=excluded.addresses, services=excluded.services, seen=excluded.seen WHERE devices.owner=excluded.owner AND (?=0 OR devices.seen<excluded.seen)",(identity,owner,name,json.dumps(ips),json.dumps(services),time.time() if now is None else now,int(replica)))
+        if cursor.rowcount!=1 and not replica: raise PermissionError("Device belongs to another owner")
 
 def lookup(db,owner,identity,now=None,ttl=90):
     import json

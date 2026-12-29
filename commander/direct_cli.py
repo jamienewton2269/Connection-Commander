@@ -67,10 +67,12 @@ def main():
             print(json.dumps({"identity":device["identity"],"enrolled":True}))
         return 0
     if args.mode=="enroll":
+        if "cluster" in json.loads(args.config.read_text(encoding="utf-8")): raise ValueError("Static HA pilot membership is administrator-managed")
         print(json.dumps(enroll_digest(args.config,args.identity,args.group,args.digest)))
         return 0
     config=json.loads(args.config.read_text(encoding="utf-8"))
     if args.mode in ("invite","revoke"):
+        if "cluster" in config: raise ValueError("Static HA pilot membership is administrator-managed")
         store=Enrollment(config["database"])
         if args.identity in config["credentials"]:
             raise ValueError("legacy device: use its existing administrator-managed enrollment")
@@ -81,11 +83,19 @@ def main():
             print(json.dumps({"identity":args.identity,"revoked":True}))
         return 0
     if args.mode=="serve":
-        with server(config["database"],config["credentials"],config.get("port",8081)) as http:
+        from commander.ha import PresenceCluster
+        cluster=PresenceCluster(config["database"],config["credentials"],config["cluster"]) if "cluster" in config else None
+        stop=threading.Event()
+        worker=threading.Thread(target=cluster.run,args=(stop,),daemon=True) if cluster else None
+        with server(config["database"],config["credentials"],config.get("port",8081),cluster) as http:
+            if worker: worker.start()
             try: http.serve_forever()
             except KeyboardInterrupt: pass
+            finally: stop.set()
         return 0
-    common=(config["server"],config["identity"],config["token"])
+    from commander.ha import BrokerPool
+    broker=BrokerPool(config["server"],config["alternate_servers"]) if "alternate_servers" in config else config["server"]
+    common=(broker,config["identity"],config["token"])
     if args.mode=="list":
         print(json.dumps(fetch_devices(*common)))
         return 0

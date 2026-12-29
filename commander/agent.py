@@ -33,6 +33,8 @@ def addresses():
     return [str(ip) for ip in sorted(found,key=lambda x:(-x.version,int(x)))][:32]
 
 def request(server,identity,token,path,data,timeout=8):
+    from commander.ha import BrokerPool
+    if isinstance(server,BrokerPool): return server.call(request,identity,token,path,data,timeout)
     origin=validate("Directory",server)["server"]
     if path not in ("/v1/report","/v1/lookup","/v1/list","/v1/ice/create","/v1/ice/incoming","/v1/ice/publish","/v1/ice/poll"): raise ValueError("Invalid API path")
     req=urllib.request.Request(origin+path,data=json.dumps(data).encode(),headers={"Content-Type":"application/json","X-Device-ID":identity,"Authorization":"Bearer "+token},method="POST")

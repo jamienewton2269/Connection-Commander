@@ -8,10 +8,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # Explicit inventory: include only modules needed by the current direct CLI,
 # never historical VPN controllers, experimental tunnel drivers or config.
 MODULES = (
-    "agent", "broker", "direct", "direct_cli", "direct_dashboard",
+    "agent", "broker", "ha", "direct", "direct_cli", "direct_dashboard",
     "direct_launch", "directory", "directory_api", "enrollment",
     "ice_policy", "ice_signalling", "tunnel_scope", "invitations", "launch",
-    "local_networks", "monitor", "native", "presence", "profiles", "ssh_profiles", "service_scope",
+    "local_networks", "monitor", "native", "network_diagnostics", "presence", "profiles", "ssh_profiles", "service_scope",
 )
 
 OWNER_MODULES=(

@@ -13,7 +13,7 @@ from commander.enrollment import Enrollment
 
 ICE_PATHS = ('/v1/ice/create','/v1/ice/incoming','/v1/ice/publish','/v1/ice/poll')
 
-def handler(db_path, credentials):
+def handler(db_path, credentials, cluster=None):
     signalling=Signalling()
     enrollment=Enrollment(db_path)
     # Global bounded enrollment budget; proxy is loopback, so do not trust
@@ -28,7 +28,7 @@ def handler(db_path, credentials):
             attempts.append(now)
             return True
     def credential(identity):
-        return credentials.get(identity) or enrollment.credential(identity)
+        return credentials.get(identity) or (None if cluster else enrollment.credential(identity))
     # credentials maps authenticated device identity to (owner, SHA256 token digest).
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -59,7 +59,15 @@ def handler(db_path, credentials):
                 raw=self.rfile.read(length)
                 if len(raw)!=length: raise ValueError()
             except (ValueError,TimeoutError): return self.reply(400,{"error":"invalid request"})
+            if self.path == "/v1/cluster/presence":
+                if cluster is None: return self.reply(404,{"error":"not found"})
+                auth=self.headers.get("Authorization","")
+                if not auth.startswith("Cluster ") or not cluster.authorized(self.headers.get("X-Cluster-ID",""),auth[8:]):
+                    return self.reply(403,{"error":"forbidden"})
+                try: return self.reply(200,cluster.page(json.loads(raw)["after"]))
+                except (ValueError,TypeError,KeyError): return self.reply(400,{"error":"invalid request"})
             if self.path == "/v1/enroll":
+                if cluster is not None: return self.reply(503,{"error":"enrollment disabled in static HA pilot"})
                 if not allow_enrollment(): return self.reply(429,{"error":"enrollment temporarily busy"})
                 try:
                     data=json.loads(raw)
@@ -80,6 +88,7 @@ def handler(db_path, credentials):
                 if not isinstance(data,dict): raise ValueError()
                 owner=entry[0]
                 if self.path in ICE_PATHS:
+                    if cluster is not None: return self.reply(503,{"error":"ICE signalling is not replicated in this pilot"})
                     if self.path==ICE_PATHS[0]:
                         def authorized(o,t):
                             entry=credential(t) if isinstance(t,str) else None
@@ -109,5 +118,5 @@ def handler(db_path, credentials):
             except (ValueError,TypeError,KeyError,AttributeError): return self.reply(400,{"error":"invalid request"})
     return Handler
 
-def server(db_path,credentials,port=8081):
-    return ThreadingHTTPServer(("127.0.0.1",port),handler(db_path,credentials))
+def server(db_path,credentials,port=8081,cluster=None):
+    return ThreadingHTTPServer(("127.0.0.1",port),handler(db_path,credentials,cluster))
