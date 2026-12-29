@@ -2,6 +2,7 @@
 import datetime
 import queue
 import threading
+import time
 from commander.presence import fetch_devices
 from commander.direct_launch import connect_native
 from commander.local_networks import detect
@@ -22,8 +23,8 @@ def show(server,identity,token,ssh_aliases=None):
     from tkinter import ttk
     root=tk.Tk()
     root.title("Connection Commander")
-    root.geometry("790x450")
-    root.minsize(670,280)
+    root.geometry("940x490")
+    root.minsize(820,300)
     root.configure(background="#eef2f6")
     style=ttk.Style(root)
     style.configure("Title.TLabel",font=("Segoe UI",19,"bold"),background="#eef2f6",foreground="#142238")
@@ -87,6 +88,86 @@ def show(server,identity,token,ssh_aliases=None):
                 text="Could not launch "+kind.upper()+" ("+type(exc).__name__+")."
             event_queue.put(("action",target,kind,text))
         threading.Thread(target=work,daemon=True).start()
+    def open_diagnostics(target):
+        from commander.network_diagnostics import diagnose_service
+        record=next((r for r in records if r["identity"]==target),None)
+        if not current or not record or not record["online"] or target==identity:return
+        available=[kind for kind in SERVICES if kind in record["services"]]
+        if not available:return
+        dialog=tk.Toplevel(root)
+        dialog.title("Connection diagnostics — "+record["name"])
+        dialog.geometry("670x485")
+        dialog.minsize(560,410)
+        dialog.transient(root)
+        content=ttk.Frame(dialog,padding=16);content.pack(fill="both",expand=True)
+        ttk.Label(content,text=record["name"],font=("Segoe UI",16,"bold")).pack(anchor="w")
+        ttk.Label(content,text="Direct service test • no relay • no client launch").pack(anchor="w",pady=(0,10))
+        controls=ttk.Frame(content);controls.pack(fill="x")
+        ttk.Label(controls,text="Service").pack(side="left")
+        selected=tk.StringVar(value=available[0])
+        choice=ttk.Combobox(controls,textvariable=selected,values=available,state="readonly",width=10)
+        choice.pack(side="left",padx=8)
+        details=tk.StringVar(value="Select Run test to measure five TCP connections to one reachable advertised endpoint.")
+        ttk.Label(content,textvariable=details,wraplength=610,justify="left").pack(fill="x",pady=12)
+        grid=ttk.Treeview(content,columns=("sample","result","time"),show="headings",height=5)
+        for col,label,width in (("sample","Sample",90),("result","Result",180),("time","TCP connect (ms)",170)):
+            grid.heading(col,text=label);grid.column(col,width=width,stretch=True)
+        grid.pack(fill="both",expand=True)
+        ttk.Label(content,text="Throughput, UDP loss and RTT: not measured by TCP setup tests.",
+                  wraplength=610,justify="left").pack(anchor="w",pady=(10,0))
+        cancelled=threading.Event()
+        responses=queue.Queue(maxsize=1)
+        running=False
+        def start():
+            nonlocal running
+            if running or stop.is_set():return
+            if not current:
+                details.set("Directory presence is stale. Refresh before testing.");return
+            running=True
+            button.configure(state="disabled");choice.configure(state="disabled")
+            grid.delete(*grid.get_children())
+            details.set("Measuring selected service (bounded test).")
+            kind=selected.get()
+            def work():
+                try:
+                    result=diagnose_service(server,identity,token,target,kind,detect(),
+                                            cancel=lambda:cancelled.is_set() or stop.is_set())
+                    responses.put(("ok",result))
+                except Exception as exc:
+                    responses.put(("error",type(exc).__name__))
+            threading.Thread(target=work,daemon=True).start()
+        button=ttk.Button(controls,text="Run test",command=start);button.pack(side="left",padx=8)
+        def check_results():
+            nonlocal running
+            if cancelled.is_set():return
+            try: tag,result=responses.get_nowait()
+            except queue.Empty:
+                dialog.after(150,check_results);return
+            running=False
+            button.configure(state="normal");choice.configure(state="readonly")
+            if tag=="error":
+                details.set("Diagnostic unavailable ("+result+"). No connection was launched.")
+            elif result["reason"]=="measured":
+                summary=result["summary"]
+                spread=summary["spread_ms"] if summary["spread_ms"] is not None else "—"
+                endpoint=("["+result["address"]+"]" if result["family"]=="IPv6" else result["address"])+":"+str(result["port"])
+                details.set(f"Endpoint: {endpoint} • {result['family']} • {result['candidate_scope']}\n"
+                            f"Directory lookup: {result['lookup_ms']} ms  |  TCP success: {summary['succeeded']}/{summary['attempted']} ({summary['success_percent']}%)\n"
+                            f"TCP setup min/median/max: {summary['min_ms']} / {summary['median_ms']} / {summary['max_ms']} ms  |  Spread: {spread} ms")
+                for idx,sample in enumerate(result["samples"],1):
+                    grid.insert("","end",values=(idx,"Connected" if sample["reachable"] else "Failed",
+                                sample["tcp_connect_ms"] if sample["reachable"] else "—"))
+            else:
+                reason={"offline_or_unknown":"Device no longer online or registered.",
+                        "service_unavailable":"Service no longer advertised.",
+                        "no_direct_route":"No reachable direct candidate in bounded test; no relay attempted."}[result["reason"]]
+                count=len(result.get("selection_attempts",[]))
+                details.set(f"{reason}\nDirectory lookup: {result['lookup_ms']} ms  |  Candidate attempts: {count}")
+            dialog.after(150,check_results)
+        def close_dialog():
+            cancelled.set();dialog.destroy()
+        dialog.protocol("WM_DELETE_WINDOW",close_dialog)
+        dialog.after(150,check_results)
     def redraw():
         for child in table.winfo_children():child.destroy()
         for col,label in enumerate(("Host","Presence","Last seen","Remote technologies")):
@@ -105,12 +186,17 @@ def show(server,identity,token,ssh_aliases=None):
                 enabled=enabled and record["identity"]!=identity and (record["identity"],kind) not in busy
                 ttk.Button(icons,text=LABELS[kind],style="Badge.TButton",width=7,state="normal" if enabled else "disabled",
                            command=lambda target=record["identity"],kind=kind:launch_device(target,kind)).pack(side="left",padx=2)
+            if model["icons"] and record["identity"]!=identity:
+                ttk.Button(icons,text="Diagnostics",state="normal" if current and record["online"] else "disabled",
+                           command=lambda target=record["identity"]:open_diagnostics(target)).pack(side="left",padx=4)
     def worker():
         while not stop.is_set():
             refresh.wait(30)
             refresh.clear()
             if stop.is_set():break
-            try: event_queue.put(("ok",fetch_devices(server,identity,token)))
+            try:
+                start=time.monotonic(); result=fetch_devices(server,identity,token)
+                event_queue.put(("ok",result,round((time.monotonic()-start)*1000,1)))
             except Exception as exc:event_queue.put(("error",type(exc).__name__))
     def poll():
         nonlocal current,records
@@ -121,7 +207,7 @@ def show(server,identity,token,ssh_aliases=None):
             if event[0]=="ok":
                 records=event[1];current=True
                 count=sum(r["online"] for r in records)
-                status.set(f"Directory online  •  {count}/{len(records)} hosts reporting")
+                status.set(f"Directory online  •  {count}/{len(records)} hosts reporting  •  Refresh {event[2]} ms")
             elif event[0]=="error":
                 current=False
                 status.set("Directory unavailable  •  cached presence unknown")
