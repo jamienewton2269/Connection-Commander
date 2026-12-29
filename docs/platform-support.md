@@ -10,10 +10,11 @@ server-side session relay or mandatory permanent VPN.
 | --- | --- | --- | --- |
 | Windows x64/ARM64 | Desktop UI; RDP, SSH, VNC, RU when installed | Report configured services | Native WireGuardNT 1.1 adapter, real inbound/outbound encrypted TCP, scoped denial and caller crash passed on disposable Windows CI; physical cross-platform pending |
 | Linux x64/ARM64 | Python agent/desktop UI; SSH, FreeRDP, VNC | Report configured services | Scoped supervised Linux lease; isolated packet and caller-crash acceptance; simultaneous owner failure recovery pending |
-| macOS Intel/Apple Silicon | Python agent; native launcher profiles; shared SwiftUI directory library | SSH or Screen Sharing/VNC when explicitly enabled | Signed macOS Network Extension or supported local adapter pending |
-| iOS and iPadOS | Shared Swift directory/Keychain/SwiftUI library; direct native URL/clipboard handoff candidate | App-scoped capabilities only; system-wide unattended host is not promised | Signed packet tunnel extension, user consent and physical testing pending |
+| macOS Intel/Apple Silicon | Python agent; native launcher profiles; universal SwiftUI lab app built and smoke-tested | SSH or Screen Sharing/VNC when explicitly enabled | Signed macOS Network Extension or supported local adapter pending |
+| iOS and iPadOS | Swift directory/Keychain/SwiftUI library; both simulator architectures compiled; signed device app pending | App-scoped capabilities only; system-wide unattended host is not promised | Signed packet tunnel extension, user consent and physical testing pending |
 | Android | Android directory pilot on physical hardware; 0.3.0 native viewer handoff built, physical acceptance pending | App-scoped permitted services; no root requirement | Android VpnService integration and user consent pending |
-| FreeBSD, OpenBSD, NetBSD, DragonFly BSD | Python agent and SSH/FreeRDP/VNC launcher profiles when installed | Report configured services | OS-specific WireGuard/tun integration and service lifecycle pending |
+| FreeBSD | Native VM HTTPS enrollment, direct TCP and native ICE UDP validated; physical viewer pending | Report configured services | OS-specific WireGuard/tun integration and service lifecycle pending |
+| OpenBSD, NetBSD, DragonFly BSD | Python agent and native launcher profiles; native execution not yet verified | Report configured services | OS-specific WireGuard/tun integration and service lifecycle pending |
 | ChromeOS | Android or Linux environment where supported | Environment-specific, no assumed system-wide host | Acceptance pending |
 | Other Apple platforms (tvOS, watchOS, visionOS) | Evaluate companion or viewer capabilities if useful | Subject to OS restrictions | No unsupported host claims |
 
@@ -37,8 +38,9 @@ for real kernel WireGuard acceptance. No relay, root access or system routing
 changes are needed for these portable checks.
 
 The native ICE CI matrix targets Linux, Windows, and macOS on Apple Silicon
-and Intel. BSD builds use the same command on a native BSD host; successful
-BSD compilation and real platform tunnel lifecycle remain acceptance gates.
+and Intel. FreeBSD 14.4 has passed native compilation and direct UDP/TCP acceptance;
+see [FreeBSD acceptance](acceptance-freebsd.md). Other BSD families and actual
+BSD WireGuard/firewall lifecycle remain acceptance gates.
 Native Apple mobile integration requires a separate app/extension build.
 
 ## Temporary tunnel lifecycle
@@ -77,9 +79,11 @@ WFP process lifetimes.
 The Swift package under `apple/` includes validated configurable HTTPS
 origins, manual one-time enrollment, origin-bound credentials, Keychain storage,
 and a reusable SwiftUI discovery screen. It builds as a library for macOS 13+
-and iOS/iPadOS 16+. The library does not yet constitute a signed, installable
-application. A signed app target, camera QR support, local network permissions as required,
-and physical device testing remain. The candidate library now performs a
+and iOS/iPadOS 16+. A universal macOS test app is built from the shared library;
+see [macOS lab build](../apple/MACOS-LAB.md). It is ad hoc signed, not notarized,
+and uses session-only credentials. A distribution-signed app, iOS/iPadOS host
+app, camera QR support, local network permissions as required, and physical device
+testing remain. The candidate library now performs a
 fresh authenticated lookup, numeric local Ethernet/Wi-Fi or global IP
 ranking, bounded Network.framework TCP probe, and native URI/explicit
 clipboard handoff. RU has no assumed URL scheme. The selected client
@@ -89,8 +93,7 @@ and iPadOS. Compilation and tests are not physical viewer login evidence.
 macOS Data Protection Keychain use also requires the appropriate signed app
 configuration. No keychain access is assumed in an unsigned unit test.
 
-The Apple CI workflow builds/tests the package on macOS and compiles for the
-iOS simulator. An iPad uses the same iOS target; a native iPad interaction test
+The [Apple CI workflow](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52478448007) passed 201 Python tests, five Swift tests including a real loopback TCP probe, both iOS simulator architectures, and universal macOS app executable smoke testing. An iPad uses the same iOS target; a native iPad interaction test
 is still required. For Apple packet tunnels, implement an entitlement-backed
 Network Extension, following Apple's official
 [NEPacketTunnelProvider documentation](https://developer.apple.com/documentation/networkextension/nepackettunnelprovider).

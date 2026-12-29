@@ -16,3 +16,7 @@ actual workflow provides FreeBSD runtime evidence; this is not physical
 BSD client authentication or a claim of native BSD WireGuard/firewall
 acceptance. Other BSD families remain separate test gates. No automatic
 adapter provisioning, PF activation, or kernel modifications are performed.
+
+## Verified run, 29 December 2026
+
+[FreeBSD 14.4 CI acceptance](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52469913107) completed successfully (post-merge [retest](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52470177846) also passed). All 201 portable regressions, three actual TLS CLI enrollments, one-use invitation, legacy interoperability, group isolation, restart, revocation, direct TCP, native UDP and endpoint-only bridge fixtures passed. The disposable VM requires `python312`, `py312-sqlite3`, CMake, Git, OpenSSL and a local `python3` interpreter alias. No production network changes or BSD kernel WireGuard/PF test were performed.
