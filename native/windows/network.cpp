@@ -48,6 +48,9 @@ extern "C" __declspec(dllexport) DWORD WINAPI CCConfigureNetwork(
     InitializeIpInterfaceEntry(&ip);
     ip.InterfaceLuid = iface; ip.Family = AF_INET;
     err = GetIpInterfaceEntry(&ip); if (err) return err;
+    // GetIpInterfaceEntry may return a nonzero site prefix even for AF_INET.
+    // SetIpInterfaceEntry requires zero for IPv4 (ERROR_INVALID_PARAMETER otherwise).
+    ip.SitePrefixLength = 0;
     ip.NlMtu = mtu;
     ip.ForwardingEnabled = FALSE;
     ip.WeakHostSend = FALSE;
