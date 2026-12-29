@@ -41,3 +41,19 @@ class PortableNetworkTests(unittest.TestCase):
         self.assertEqual(unix_interface_prefixes(fixture,"openbsd7"),[])
         self.assertEqual(unix_interface_prefixes(fixture.replace("vioif0:","wg0:"),"netbsd11"),[])
         self.assertEqual(unix_interface_prefixes(fixture.replace("00:11:22:33:44:55","10.2.1.4"),"netbsd11"),[])
+
+    def test_netbsd_modern_native_cidr(self):
+        fixture = """wm0: flags=0x8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+    address: 52:54:00:12:34:56
+    media: Ethernet autoselect (1000baseT full-duplex)
+    status: active
+    inet6 fe80::5054:ff:fe12:3456%wm0/64 flags 0 scopeid 0x1
+    inet 192.168.122.10/24 broadcast 192.168.122.255 flags 0
+    inet6 fd12::10/64 flags 0
+    inet 10.2.1.1/32 flags 0
+    inet 2001:db8::1/64 flags 0
+lo0: flags=0x8049<UP,LOOPBACK,RUNNING,MULTICAST> mtu 33624
+    inet 127.0.0.1/8 flags 0
+"""
+        self.assertEqual(unix_interface_prefixes(fixture,"netbsd11"),["192.168.122.0/24","fd12::/64"])
+        self.assertEqual(unix_interface_prefixes(fixture.replace("wm0:","tun0:"),"netbsd11"),[])

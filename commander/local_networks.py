@@ -65,7 +65,14 @@ def unix_interface_prefixes(output, platform):
             if len(parts)<4:
                 continue
             try:
-                if parts[0]=="inet" and "netmask" in parts:
+                if (platform.startswith("netbsd") and parts[0] in ("inet","inet6")
+                        and "/" in parts[1] and "%" not in parts[1]):
+                    # New NetBSD ifconfig prints CIDR directly, rather than
+                    # separate netmask/prefixlen fields.
+                    interface=ipaddress.ip_interface(parts[1])
+                    if interface.version == (4 if parts[0]=="inet" else 6):
+                        entries.append((str(interface.ip),interface.network.prefixlen))
+                elif parts[0]=="inet" and "netmask" in parts:
                     mask=parts[parts.index("netmask")+1]
                     if mask.lower().startswith("0x"):
                         mask=str(ipaddress.IPv4Address(int(mask,16)))
