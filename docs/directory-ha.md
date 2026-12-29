@@ -58,3 +58,16 @@ signed manifests and independent STUN discovery. Test outage during
 negotiation, recovery, partition, stale credentials and actual carrier NAT.
 Existing direct application flows must never be restarted simply because
 the directory fails. No TURN, VPN concentrator, relay or payload forwarding.
+
+## Mandatory product architecture update
+
+Standalone mode must retain full functionality with exactly one server. Adding
+an independently authorised member is optional; no minimum quorum for ordinary
+already-authorised discovery or direct sessions. Security-critical membership
+and revocation changes cannot silently conflict during partitions; define an
+explicit administrative authority and bounded offline authorization policy.
+Cluster health and loss of redundancy must be visible to viewers. The static
+pilot above is not yet the production implementation of this requirement.
+Every installation should retain a signed offline [recovery seed](software-dna.md)
+so a healthy member can reproduce an application instance without external
+repositories, then admit it using a new identity via authorised enrollment.
