@@ -30,6 +30,7 @@ from commander.ice_agent import Agent
 from commander.tunnel import TunnelScope, TunnelLease
 from commander.tunnel_linux_supervised import SupervisedLinuxTunnel
 from commander.tunnel_acceptance import exchange
+from commander.peer_metrics import exchange as performance_exchange, PORT as PERFORMANCE_PORT
 from commander.service_scope import authorize_service
 
 IP = "/usr/sbin/ip"
@@ -173,7 +174,8 @@ def worker(args):
     own = "10.222.0.1" if args.role == "a" else "10.222.0.2"
     peer = "10.222.0.2" if args.role == "a" else "10.222.0.1"
     config = {"server": args.origin, "identity": args.role, "token": args.role}
-    scope = TunnelScope(own, peer, 49000, "viewer" if args.role == "a" else "host")
+    scope = TunnelScope(own, peer, PERFORMANCE_PORT if args.metrics else 49000,
+                        "viewer" if args.role == "a" else "host", "udp" if args.metrics else "tcp")
     if args.authorized_service:
         config["services"]={"ssh":49000}
         authorize_service(config,"b" if args.role=="a" else "a",scope,"ssh",rpc)
@@ -208,13 +210,20 @@ def worker(args):
         print("ICE direct pair:", path["remote"]["address"],
               path["remote"]["kind"], flush=True)
 
-        checks = exchange(lease, scope)
-        assert all(checks.values())
+        checks = performance_exchange(lease, scope) if args.metrics else exchange(lease, scope)
+        if args.metrics:
+            assert checks["direct_encrypted_datagrams"]
+            if args.role == "a":
+                assert checks["upload"]["received"] > 0 and checks["download"]["received"] > 0
+                print("PERFORMANCE:",json.dumps(checks,sort_keys=True),flush=True)
+            else:
+                assert checks["host_confirmed"]
+        else: assert all(checks.values())
         handshakes = run("wg", "show", backend.name, "latest-handshakes")
         assert int(handshakes.split()[-1]) > 0
-        print("PASS: native WireGuard handshake and TCP exchange through selected ICE socket",
+        print("PASS: native WireGuard handshake and scoped "+scope.protocol.upper()+" exchange through selected ICE socket",
               flush=True)
-        if args.role == "a":
+        if args.role == "a" and not args.metrics:
             rules = json.loads(run(NFT, "-j", "list", "table", "inet", backend.name))
             drops = [expr["counter"]["packets"] for item in rules["nftables"]
                      for expr in item.get("rule", {}).get("expr", [])
@@ -285,6 +294,8 @@ def lab(args):
                        ]
                 if args.restrictive:
                     cmd.append("--restrictive")
+                if args.metrics:
+                    cmd.append("--metrics")
                 proc = sp.Popen(cmd, stdout=sp.PIPE, stderr=sp.STDOUT, text=True)
                 workers.append(proc)
                 stack.callback(lambda p=proc: p.kill() if p.poll() is None else None)
@@ -303,7 +314,7 @@ def lab(args):
             assert {source[0] for source in stats} >= {"203.0.113.21", "203.0.113.22"}
             print("PASS: STUN discovered both outer NAT addresses")
             print("PASS: restrictive NAT refused direct route" if args.restrictive
-                  else "PASS: real TCP over WireGuard over direct ICE across single and double NAT")
+                  else "PASS: real "+("UDP metrics" if args.metrics else "TCP")+" over WireGuard over direct ICE across single and double NAT")
         finally:
             if trace is not None:
                 trace.terminate()
@@ -321,6 +332,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("library")
     p.add_argument("--restrictive", action="store_true")
+    p.add_argument("--metrics", action="store_true", help="Bounded UDP peer performance over a dedicated encrypted scope")
     p.add_argument("--trace", action="store_true", help="Print UDP headers inside lab only")
     p.add_argument("--masquerade", action="store_true", help="Use ordinary kernel masquerade without an explicit mapping profile")
     p.add_argument("--worker", action="store_true")
@@ -328,6 +340,7 @@ def main():
     for name in ("role", "bind", "remote-public", "origin", "session"):
         p.add_argument("--" + name)
     args = p.parse_args()
+    if args.metrics and args.authorized_service: p.error("Diagnostics use a dedicated UDP scope, not an application service")
     args.library = str(Path(args.library).resolve())
     worker(args) if args.worker else lab(args)
 

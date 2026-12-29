@@ -13,6 +13,7 @@ from pathlib import Path
 from commander.ice_agent import Agent
 from commander.tunnel import TunnelScope, TunnelLease
 from commander.tunnel_acceptance import exchange, PORT
+from commander.peer_metrics import exchange as performance_exchange, PORT as PERFORMANCE_PORT
 
 
 from commander.peer_session import read_config, choose_session
@@ -22,6 +23,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--acknowledge-isolated-lab", action="store_true", required=True)
     p.add_argument("--config", required=True)
+    p.add_argument("--performance",action="store_true",help="Explicit bounded peer UDP diagnostic, both endpoints must choose it")
     p.add_argument("--peer", required=True, help="Enrolled peer device ID")
     p.add_argument("--role", choices=("host", "viewer"), required=True)
     p.add_argument("--local", required=True, help="Unused private tunnel IP on this endpoint")
@@ -37,7 +39,8 @@ def main():
     p.add_argument("--helper-dll")
     args = p.parse_args()
     config = read_config(args.config)
-    scope = TunnelScope(args.local, args.remote, PORT, args.role)
+    scope = TunnelScope(args.local, args.remote, PERFORMANCE_PORT if args.performance else PORT,
+                        args.role, "udp" if args.performance else "tcp")
     if ":" in scope.local:
         p.error("Only IPv4 tunnel scope has native acceptance support")
     library = Path(args.library)
@@ -59,7 +62,7 @@ def main():
         try:
             session = choose_session(config, args.peer, args.role)
             lease.start(config, session)
-            checks = exchange(lease, scope)
+            checks = performance_exchange(lease, scope) if args.performance else exchange(lease, scope)
         finally:
             # Retry teardown without releasing the guard first, if required.
             for attempt in range(3):
