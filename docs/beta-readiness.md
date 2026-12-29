@@ -10,7 +10,7 @@ Current tested source baseline: `5bf0652acc406ce2bd7bda0493906e18e7f9dde6` (macO
 | Owner packages | [Windows executable](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52454048781), [Linux portable package](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52454048739). See [owner package](owner-package.md). |
 | Android | Physical A71 direct SSH verified; separate 0.3.1 QR pilot [build](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52495306459) passed. New authenticated native app and physical QR handoff still pending. |
 | Apple | [macOS lab app](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52478448007): universal binary, ad hoc signature and executable smoke test; five Swift tests, iOS simulator arm64 and x86_64 build. Physical and distribution signing not verified. |
-| DragonFly BSD | [Native VM acceptance](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52499898443): HTTPS, direct TCP and UDP passed. OpenBSD HTTPS/TCP passed on second run; native ICE acceptance and NetBSD pending. | 
+| DragonFly BSD | [Native VM acceptance](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52499898443): HTTPS, direct TCP and UDP passed. OpenBSD 7.9 full native acceptance [passed](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52500886060); NetBSD package setup corrected, native rerun pending. | 
 | FreeBSD | [Actual VM acceptance](https://github.com/jamienewton2269/Connection-Commander/actions/runs/52469913107): native portable CLI, HTTPS, TCP and UDP. No kernel tunnel or physical viewer claim. |
 
 ## Definition of the next working Windows/Linux beta

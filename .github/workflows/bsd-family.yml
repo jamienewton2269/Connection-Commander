@@ -52,11 +52,11 @@ jobs:
           arch: x86_64
           mem: 4096
           cpu: 2
-          sync: rsync
+          sync: scp
           copyback: true
           debug-on-error: false
           prepare: |
-            /usr/sbin/pkg_add -u python312 py312-sqlite3 cmake git
+            /usr/sbin/pkg_add -u python312 cmake git
           run: |
             sh tools/accept-bsd.sh /usr/pkg/bin/python3.12
       - uses: actions/upload-artifact@v4
