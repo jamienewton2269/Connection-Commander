@@ -1,10 +1,26 @@
 package xyz.jnsystems.commander
 
 import android.os.SystemClock
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.test.platform.app.InstrumentationRegistry
+import java.net.Inet4Address
 import org.junit.Assert.*
 import org.junit.Test
 
 class NativeIceInstrumentedTest {
+    private fun labAddress(): String {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        val network = checkNotNull(cm.activeNetwork) { "No active emulator network" }
+        val caps = checkNotNull(cm.getNetworkCapabilities(network))
+        check(!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
+        val link = checkNotNull(cm.getLinkProperties(network))
+        return checkNotNull(link.linkAddresses.map { it.address }
+            .filterIsInstance<Inet4Address>()
+            .firstOrNull { runCatching { RoutePolicy.numeric(it.hostAddress!!) }.isSuccess }
+            ?.hostAddress) { "No usable IPv4 on active emulator network" }
+    }
     private fun pump(a:NativeIceAgent,b:NativeIceAgent,received:MutableList<ByteArray>) {
         repeat(128) {
             when(val e=a.poll() ?: return) {
@@ -18,8 +34,9 @@ class NativeIceInstrumentedTest {
         }
     }
     @Test fun nativeDirectExchangeAndClose() {
-        NativeIceAgent().use { a ->
-            NativeIceAgent().use { b ->
+        val address = labAddress()
+        NativeIceAgent(address).use { a ->
+            NativeIceAgent(address).use { b ->
                 val da=a.description(); val db=b.description()
                 a.remoteDescription(db); b.remoteDescription(da)
                 a.gather(); b.gather()
@@ -37,7 +54,7 @@ class NativeIceInstrumentedTest {
                     if(ra.size==1 && rb.size==1) break
                     Thread.sleep(20)
                 }
-                assertTrue("direct exchange timed out",sent)
+                assertTrue("direct exchange timed out (states ${a.state()},${b.state()})",sent)
                 assertEquals(1,ra.size); assertEquals(1,rb.size)
                 assertArrayEquals(two,ra.single()); assertArrayEquals(one,rb.single())
                 a.close(); a.close()

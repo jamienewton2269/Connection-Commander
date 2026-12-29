@@ -89,4 +89,9 @@ jobs:
           target: default
           arch: x86_64
           disable-animations: false
-          script: bash android/run-ice-emulator.sh && bash android/run-ice-app-test.sh
+          script: >-
+            bash -c 'smoke=0; app=0;
+            bash android/run-ice-emulator.sh || smoke=$?;
+            bash android/run-ice-app-test.sh || app=$?;
+            echo "Standalone status=$smoke; JNI instrumentation status=$app";
+            test "$smoke" = 0 && test "$app" = 0'

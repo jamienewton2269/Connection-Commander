@@ -29,9 +29,9 @@ internal object NativeIcePolicy {
  * All native handles are private and serialized; callbacks enqueue bounded
  * data without JVM access. Call close on every failure/termination.
  */
-internal class NativeIceAgent : Closeable {
+internal class NativeIceAgent(bindAddress: String? = null) : Closeable {
     companion object { init { System.loadLibrary("commander_ice") } }
-    private var handle = nativeCreate().also { check(it != 0L) }
+    private var handle = nativeCreate(bindAddress?.let { RoutePolicy.numeric(it); it }).also { check(it != 0L) }
     private var gathering = false
     private var remoteSet = false
 
@@ -82,7 +82,7 @@ internal class NativeIceAgent : Closeable {
         val h=handle; handle=0L
         if(h!=0L) nativeClose(h)
     }
-    private external fun nativeCreate():Long
+    private external fun nativeCreate(bindAddress:String?):Long
     private external fun nativeClose(handle:Long)
     private external fun nativeCommand(handle:Long,op:Int,text:String?):Int
     private external fun nativeDescription(handle:Long):String

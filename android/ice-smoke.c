@@ -89,8 +89,12 @@ int main(int argc, char **argv) {
             juice_set_remote_gathering_done(a[i])) goto cleanup;
     stage = "direct candidate pair";
     for (int i=0; i<750 && (!connected(a[0]) || !connected(a[1])); ++i) delay();
-    if (!connected(a[0]) || !connected(a[1]) ||
-        !selected_direct(a[0]) || !selected_direct(a[1])) goto cleanup;
+    if (!connected(a[0]) || !connected(a[1])) {
+        fprintf(stderr, "ICE states: %d,%d\n", juice_get_state(a[0]), juice_get_state(a[1]));
+        goto cleanup;
+    }
+    stage = "selected pair direct validation";
+    if (!selected_direct(a[0]) || !selected_direct(a[1])) goto cleanup;
 
     stage = "bidirectional exact datagrams";
     for (unsigned i=0; i<2; ++i)

@@ -58,7 +58,7 @@ static int healthy(JNIEnv *env, struct owner *o) {
     return ok;
 }
 
-JNIEXPORT jlong JNICALL Java_xyz_jnsystems_commander_NativeIceAgent_nativeCreate(JNIEnv *env, jobject self) {
+JNIEXPORT jlong JNICALL Java_xyz_jnsystems_commander_NativeIceAgent_nativeCreate(JNIEnv *env, jobject self, jstring bind) {
     (void)self;
     struct owner *o = calloc(1, sizeof *o);
     if (!o) { exception(env, "ICE allocation failed"); return 0; }
@@ -68,7 +68,11 @@ JNIEXPORT jlong JNICALL Java_xyz_jnsystems_commander_NativeIceAgent_nativeCreate
     cfg.cb_state_changed = state_cb; cfg.cb_candidate = candidate_cb;
     cfg.cb_gathering_done = done_cb; cfg.cb_recv = recv_cb; cfg.user_ptr = o;
     /* No TURN, STUN, ICE-TCP or configurable servers at this lab stage. */
+    const char *address = bind ? (*env)->GetStringUTFChars(env, bind, NULL) : NULL;
+    if (bind && !address) { pthread_mutex_destroy(&o->lock); free(o); return 0; }
+    cfg.bind_address = address; /* libjuice copies the address during creation. */
     o->agent = juice_create(&cfg);
+    if (address) (*env)->ReleaseStringUTFChars(env, bind, address);
     if (!o->agent) {
         pthread_mutex_destroy(&o->lock); free(o); exception(env, "ICE creation failed"); return 0;
     }

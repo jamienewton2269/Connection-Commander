@@ -20,3 +20,9 @@ enabled. These are separate required milestones before actual mobile use.
 The 2 instrumentation tests cover direct negotiation, exact bidirectional UDP,
 closed-handle rejection, send-before-connect rejection, and invalid/relay
 candidates. Runtime results must be observed rather than inferred from build.
+
+The isolated emulator fixtures explicitly bind to one local IPv4 (the app
+uses its active non-VPN network). This avoids nondeterministic selection
+between virtual radios and avoids Android wildcard interface enumeration.
+Both fixtures report independently; either failure fails CI. This fixture
+is not evidence of NAT traversal, IPv6 or production network selection.
