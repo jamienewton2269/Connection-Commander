@@ -24,6 +24,7 @@ class IceApiTests(unittest.TestCase):
                 self.assertEqual(call("a","publish",{"session":k,"kind":"done","value":None})[0],200)
                 self.assertEqual(call("b","poll",{"session":k})[1]["messages"],[{"kind":"done","value":None}])
                 self.assertEqual(call("a","publish",{"session":k,"kind":"data","value":"payload"})[0],400)
+                self.assertEqual(call("a","publish",{"session":k,"kind":"probe_ready","value":None})[0],400)
                 scope=TunnelScope("10.222.0.1","10.222.0.2",3389,"viewer")
                 self.assertEqual(call("a","publish",{"session":k,"kind":"tunnel_scope","value":scope.message()})[0],200)
                 self.assertEqual(call("b","publish",{"session":k,"kind":"tunnel_scope","value":dict(scope.reciprocal().message(),service_port=22)})[0],400)

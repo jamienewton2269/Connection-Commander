@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as d:
         assert transport(origin,"b","b","/v1/ice/incoming",{})["sessions"][0]["session"]==key
         with Agent(sys.argv[1],sys.argv[2]) as a, Agent(sys.argv[1],sys.argv[2]) as b:
             with ThreadPoolExecutor(2) as pool:
-                futures=[pool.submit(negotiate,x,c,key,transport=transport) for x,c in zip((a,b),configs)]
+                futures=[pool.submit(negotiate,x,c,key,transport=transport,probe_only=True) for x,c in zip((a,b),configs)]
                 for f in futures: assert f.result()["mode"]=="direct_udp"
             a.send(b"alpha"); b.send(b"beta")
             for x,expected in ((a,b"beta"),(b,b"alpha")):
@@ -27,6 +27,6 @@ with tempfile.TemporaryDirectory() as d:
                     if kind=="data":
                         assert value==expected; break
                 else: raise RuntimeError("Missing payload")
-        print("PASS: authenticated HTTP signalling and direct UDP exchange")
+        print("PASS: authenticated HTTP signalling, both-ready barrier and direct UDP exchange")
     finally:
         s.shutdown(); s.server_close(); t.join()

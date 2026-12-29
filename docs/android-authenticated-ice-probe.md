@@ -14,3 +14,12 @@ was independently reproduced on Linux with both peers reaching COMPLETED.
 Diagnostic output now reports only state, message kinds and counts (never
 SDP, addresses or credentials), collects both worker failures and fails
 immediately when an endpoint declares gathering complete with no direct candidate.
+
+A disposable Linux reproduction showed that closing the first COMPLETED
+peer could strand the other in CONNECTING. The probe now exchanges a null-only
+`probe_ready` marker after local completion and waits for both endpoints
+before closing. The directory permits the marker only after both sides have
+published a description, a direct candidate and gathering completion, and
+never within a WireGuard/tunnel-scope session. Python negotiation supports
+this as an explicit probe-only mode; existing tunnel sessions are unchanged.
+This requires a coordinated directory upgrade before live deployment.

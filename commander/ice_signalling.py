@@ -49,11 +49,22 @@ class Signalling:
             validate_wireguard_public_key(value)
         elif kind=="tunnel_scope":
             value=TunnelScope.from_message(value).message()
-        elif kind!="done" or value is not None:
+        elif kind not in ("done","probe_ready") or value is not None:
             raise ValueError("Unsupported signalling message")
         with self.lock:
             s=self._get(owner,device,key)
             messages=s["messages"][device]
+            all_messages=[m for stream in s["messages"].values() for m in stream]
+            if kind=="probe_ready":
+                if any(m["kind"] in ("wireguard_key","tunnel_scope") for m in all_messages):
+                    raise ValueError("Probe marker not valid for a tunnel session")
+                if any(not {"description","candidate","done"}.issubset({m["kind"] for m in stream})
+                       for stream in s["messages"].values()):
+                    raise ValueError("Both probe peers must finish gathering")
+                if any(m["kind"]=="probe_ready" for m in messages):
+                    return
+            elif any(m["kind"]=="probe_ready" for m in all_messages):
+                raise ValueError("Probe gathering is already complete")
             if kind in ("wireguard_key","tunnel_scope"):
                 previous=next((m["value"] for m in messages if m["kind"]==kind),None)
                 if previous is not None:

@@ -6,13 +6,13 @@ import java.net.URI
 import javax.net.ssl.HttpsURLConnection
 import org.json.JSONObject
 
-/** Only the three ICE probe message types; absolutely no payload forwarding. */
+/** Only metadata ICE probe message types; absolutely no payload forwarding. */
 internal data class IceProbeMessage(val kind: String, val value: String?) {
     init {
         when (kind) {
             "description" -> NativeIcePolicy.description(requireNotNull(value))
             "candidate" -> NativeIcePolicy.candidate(requireNotNull(value))
-            "done" -> require(value == null)
+            "done", "probe_ready" -> require(value == null)
             else -> throw IllegalArgumentException("Unsupported ICE probe message")
         }
     }
@@ -131,6 +131,8 @@ internal object IceDirectProbe {
         var offset = 0
         var localDone = false
         var remoteDone = false
+        var localReady = false
+        var remoteReady = false
         var remoteDescription = false
         var gatherStarted = false
         var localCandidates = 0
@@ -140,7 +142,7 @@ internal object IceDirectProbe {
             check(now() - start < timeoutMs) {
                 "ICE probe timed out (state ${runCatching { peer.state() }.getOrDefault(-1)}, " +
                     "candidate counts $localCandidates/$remoteCandidates, done $localDone/$remoteDone, " +
-                    "sent/received $sent/$offset)"
+                    "ready $localReady/$remoteReady, sent/received $sent/$offset)"
             }
         }
         fun gather() { guard(); check(!gatherStarted); peer.gather(); gatherStarted = true }
@@ -176,6 +178,10 @@ internal object IceDirectProbe {
                         check(remoteCandidates > 0) { "Peer provided no direct candidate" }
                         peer.remoteDone(); remoteDone = true
                     }
+                    "probe_ready" -> {
+                        check(remoteDone && localDone && !remoteReady)
+                        remoteReady = true
+                    }
                     else -> error("Unsupported ICE probe message")
                 }
                 offset++
@@ -201,8 +207,13 @@ internal object IceDirectProbe {
             if (localDone && remoteDone && state == 4) {
                 val pair = checkNotNull(peer.directPair()) { "No selected direct path" }
                 NativeIcePolicy.candidate(pair.first); NativeIcePolicy.candidate(pair.second)
+                if (!localReady) {
+                    publish(IceProbeMessage("probe_ready", null)); localReady = true
+                }
+                // A completed ICE peer must remain alive until the other
+                // endpoint also reports completion, or it may strand it.
                 guard()
-                return@use true
+                if (remoteReady) return@use true
             }
             guard(); pause()
         }

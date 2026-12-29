@@ -103,7 +103,8 @@ class NativeIceInstrumentedTest {
             synchronized(lock) {
                 messages.forEach { stream ->
                     assertEquals("description", stream.first().kind)
-                    assertEquals("done", stream.last().kind)
+                    assertEquals("probe_ready", stream.last().kind)
+                    assertEquals(1, stream.count { it.kind == "probe_ready" })
                     assertTrue(stream.any { it.kind == "candidate" })
                 }
             }
