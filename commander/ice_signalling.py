@@ -18,15 +18,15 @@ class Signalling:
                 del self.sessions[key]
 
     def create(self,owner,source,target,authorized):
-        if source==target or not authorized(owner,target):
-            raise PermissionError("Peer unavailable")
         with self.lock:
             self._prune()
+            if source==target or not all(authorized(owner,p) for p in (source,target)):
+                raise PermissionError("Peer unavailable")
             if len(self.sessions)>=1024:
                 raise RuntimeError("Signalling capacity")
             key=secrets.token_urlsafe(24)
             self.sessions[key]={"owner":owner,"peers":(source,target),"expires":self.clock()+90,
-                                "messages":{source:[],target:[]}}
+                                "messages":{source:[],target:[]}, "authorized":authorized}
             return key
 
     def _get(self,owner,device,key):
@@ -34,7 +34,18 @@ class Signalling:
         s=self.sessions.get(key)
         if not s or s["owner"]!=owner or device not in s["peers"]:
             raise PermissionError("Session unavailable")
+        if not self._authorized(s):
+            del self.sessions[key]
+            raise PermissionError("Session unavailable")
         return s
+
+    @staticmethod
+    def _authorized(session):
+        # Recheck both peers against the current credential store. A
+        # surviving peer must not retrieve a revoked peer's ICE credentials,
+        # candidates, or tunnel keys even within the 90-second session TTL.
+        return all(session["authorized"](session["owner"], peer)
+                   for peer in session["peers"])
 
     def publish(self,owner,device,key,kind,value):
         if kind=="candidate":
@@ -91,5 +102,12 @@ class Signalling:
     def incoming(self,owner,device):
         with self.lock:
             self._prune()
-            return [{"session":k,"peer":s["peers"][0]} for k,s in self.sessions.items()
-                    if s["owner"]==owner and s["peers"][1]==device]
+            result=[]
+            for key,s in list(self.sessions.items()):
+                if s["owner"]!=owner or s["peers"][1]!=device:
+                    continue
+                if not self._authorized(s):
+                    del self.sessions[key]
+                    continue
+                result.append({"session":key,"peer":s["peers"][0]})
+            return result

@@ -5,7 +5,8 @@ class SignallingTests(unittest.TestCase):
     def setUp(self):
         self.now=0
         self.s=Signalling(lambda:self.now)
-        self.key=self.s.create("owner","a","b",lambda o,t:t=="b")
+        self.authorized={"a","b"}
+        self.key=self.s.create("owner","a","b",lambda o,t:o=="owner" and t in self.authorized)
     def test_exchange(self):
         self.s.publish("owner","a",self.key,"description","a=ice-ufrag:test\na=ice-pwd:test")
         self.s.publish("owner","a",self.key,"done",None)
@@ -17,6 +18,43 @@ class SignallingTests(unittest.TestCase):
         for owner,device in [("other","a"),("owner","c")]:
             with self.assertRaises(PermissionError): self.s.poll(owner,device,self.key)
         with self.assertRaises(PermissionError): self.s.create("owner","a","c",lambda o,t:False)
+    def test_revoked_source_hides_invitation_and_drops_messages(self):
+        self.s.publish("owner","a",self.key,"done",None)
+        self.authorized.remove("a")
+        self.assertEqual(self.s.incoming("owner","b"),[])
+        with self.assertRaises(PermissionError):
+            self.s.poll("owner","b",self.key)
+        self.authorized.add("a")
+        with self.assertRaises(PermissionError):
+            self.s.poll("owner","b",self.key)
+
+    def test_revoked_target_blocks_surviving_source(self):
+        self.s.publish("owner","b",self.key,"done",None)
+        self.authorized.remove("b")
+        with self.assertRaises(PermissionError):
+            self.s.poll("owner","a",self.key)
+        with self.assertRaises(PermissionError):
+            self.s.publish("owner","a",self.key,"done",None)
+        with self.assertRaises(PermissionError):
+            self.s.create("owner","a","b",lambda o,t:t in self.authorized)
+
+    def test_revoked_source_cannot_create_or_continue_session(self):
+        self.authorized.remove("a")
+        with self.assertRaises(PermissionError):
+            self.s.create("owner","a","b",lambda o,t:t in self.authorized)
+        with self.assertRaises(PermissionError):
+            self.s.publish("owner","b",self.key,"done",None)
+        self.assertNotIn(self.key,self.s.sessions)
+
+    def test_revocation_does_not_remove_unrelated_session(self):
+        self.authorized.add("c")
+        other=self.s.create("owner","b","c",lambda o,t:t in self.authorized)
+        self.authorized.remove("a")
+        self.assertEqual(self.s.incoming("owner","b"),[])
+        self.assertEqual(self.s.incoming("owner","c"),[{"session":other,"peer":"b"}])
+        self.s.publish("owner","b",other,"done",None)
+        self.assertEqual(self.s.poll("owner","c",other),[{"kind":"done","value":None}])
+
     def test_expiry(self):
         self.now=90
         with self.assertRaises(PermissionError): self.s.poll("owner","b",self.key)
