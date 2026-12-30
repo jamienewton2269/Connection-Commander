@@ -40,9 +40,23 @@ class EnrollmentApiTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual([d["identity"] for d in listing["devices"]], ["test.device"])
                 self.assertEqual(post("/v1/list", {"after": "test.device"}, device)[1]["devices"], [])
+                other = store.redeem(store.issue("test-org", "test.viewer"))
+                status, session = post("/v1/ice/create", {"target": "test.device"}, other)
+                self.assertEqual(status, 200)
+                key = session["session"]
+                self.assertEqual(post("/v1/ice/publish", {"session":key,"kind":"done","value":None}, device)[0], 200)
+                self.assertEqual(post("/v1/ice/poll", {"session":key}, other)[1]["messages"], [{"kind":"done","value":None}])
+                outgoing = post("/v1/ice/create", {"target":"test.viewer"}, device)[1]["session"]
+                self.assertEqual(post("/v1/ice/incoming", {}, other)[1]["sessions"], [{"session":outgoing,"peer":"test.device"}])
                 store.revoke("test.device")
                 self.assertEqual(post("/v1/lookup", {"identity":"test.device"}, device)[0], 401)
                 self.assertEqual(post("/v1/ice/incoming", {}, device)[0], 401)
+                self.assertEqual(post("/v1/lookup", {"identity":"test.device"}, other)[0], 404)
+                self.assertEqual(post("/v1/list", {}, other)[1]["devices"], [])
+                self.assertEqual(post("/v1/ice/incoming", {}, other)[1]["sessions"], [])
+                self.assertEqual(post("/v1/ice/poll", {"session":key}, other)[0], 403)
+                self.assertEqual(post("/v1/ice/publish", {"session":key,"kind":"done","value":None}, other)[0], 403)
+                self.assertEqual(post("/v1/ice/create", {"target":"test.device"}, other)[0], 403)
             finally:
                 http.shutdown()
                 http.server_close()
